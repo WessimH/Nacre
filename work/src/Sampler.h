@@ -115,27 +115,29 @@ struct Kit {
 };
 using KitPtr=std::shared_ptr<const Kit>;
 // Single playback reader. Reclaim samples on the publishing thread, outside process().
-class KitStore {
+template<typename T> class SnapshotStore {
+    using Ptr=std::shared_ptr<const T>;
     std::mutex guard;
-    KitPtr current=std::make_shared<Kit>(),held;
-    std::atomic<const Kit*> published{current.get()},reading{nullptr};
+    Ptr current=std::make_shared<T>(),held;
+    std::atomic<const T*> published{current.get()},reading{nullptr};
 public:
-    KitPtr snapshot(){std::lock_guard<std::mutex> lock(guard);return current;}
-    void publish(KitPtr next) {
+    Ptr snapshot(){std::lock_guard<std::mutex> lock(guard);return current;}
+    void publish(Ptr next) {
         std::lock_guard<std::mutex> lock(guard);
         auto old=std::move(current);current=std::move(next);published.store(current.get());
         auto r=reading.load();
         if(r==old.get())held=std::move(old);
         else if(r!=held.get())held.reset();
     }
-    const Kit* acquire()noexcept {
-        const Kit* k;
+    const T* acquire()noexcept {
+        const T* k;
         do { k=published.load();reading.store(k); }while(k!=published.load());
         return k;
     }
     void release()noexcept {reading.store(nullptr);}
 };
 
+using KitStore=SnapshotStore<Kit>;
 inline Bytes saveKit(const Kit& kit) {
     Bytes out={'N','K','I','T',1,uint8_t(kit.solo+1)};
     auto write=[&](const void* block,size_t size){

@@ -7,6 +7,8 @@
 #include "public.sdk/source/vst/hosting/eventlist.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "Canvas.h"
+#include "ChordFile.h"
+#include "CompositionTest.h"
 #include <iostream>
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -68,6 +70,7 @@ static void engineTest() {
 int main(int argc,char** argv){
     CHECK(argc==2);
     engineTest();
+    compositionTest();
     auto lib=LoadLibraryA(argv[1]);CHECK(lib);
     auto init=reinterpret_cast<bool(*)()>(GetProcAddress(lib,"InitDll"));
     auto done=reinterpret_cast<bool(*)()>(GetProcAddress(lib,"ExitDll"));
@@ -142,7 +145,7 @@ int main(int argc,char** argv){
             press(Gain+3);MemoryStream values;
             CHECK(unit->getState(&values)==kResultOk);
             auto p=reinterpret_cast<uint8_t*>(values.getData()+68);
-            auto kit=restoreKit(Bytes(p,p+values.getSize()-68));
+            auto kit=restoreKit(Bytes(p,p+u32(p-4)));
             CHECK(kit && kit->tune[1]==5 && kit->gain[3]<70);
             press(Undo);press(Undo);
         }
@@ -167,7 +170,7 @@ int main(int argc,char** argv){
         uint64_t legacy[]={0x0131455243414EULL, Config{}.pack()&((1ULL<<45)-1)};
         MemoryStream old(legacy,sizeof legacy);CHECK(unit->setState(&old)==kResultOk);
         CHECK(!state().drums && state().melody && state().sound);
-        original.seek(0,0,nullptr);CHECK(unit->setState(&original)==kResultOk && state().pack()==Config().pack());
+        original.seek(0,0,nullptr);CHECK(unit->setState(&original)==kResultOk && state().pack()==(Config().pack()|(3ULL<<59)));
         CHECK(!state().drums);
         uint64_t both[]={0x0231455243414EULL, Config{}.pack()|(1ULL<<48),0,0,0,0,0};
         MemoryStream v2(both,sizeof both);CHECK(unit->setState(&v2)==kResultOk);
@@ -306,7 +309,7 @@ int main(int argc,char** argv){
             drop(files,2);
             MemoryStream withWavs;CHECK(unit->getState(&withWavs)==kResultOk && withWavs.getSize()>640000);
             auto first=reinterpret_cast<uint8_t*>(withWavs.getData()+68);
-            Bytes saved(first,first+withWavs.getSize()-68);
+            Bytes saved(first,first+u32(first-4));
             auto loaded=restoreKit(saved);CHECK(loaded && saveKit(*loaded)==saved);
             for(int j=0;j<5;++j)CHECK(loaded->clips[j]->name==std::filesystem::path(files[std::array<int,5>{3,4,1,0,2}[j]]).filename().wstring());
             std::ofstream kitFile(std::filesystem::path(kitName+L".nkit"),std::ios::binary);
