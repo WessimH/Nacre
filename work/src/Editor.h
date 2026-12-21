@@ -6,7 +6,7 @@
 extern HINSTANCE ghInst;
 namespace nacre {
 class Editor final: public EditorView, public IPlugViewContentScaleSupport {
-    static constexpr wchar_t className[]=L"Nacre3_457ef645_33ee40ed";
+    static constexpr wchar_t className[]=L"Nacre4_457ef645_33ee40ed";
     Instrument* owner;
     HWND hwnd=nullptr;
     ULONG_PTR token=0;
@@ -57,14 +57,22 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
     int dropRow=-1,flash=-1,startTune=0;
     ULONGLONG flashUntil=0;
     bool oleReady=false;
+    int first=0,last=63,lockMode=0,origin=0;
+    int barAt(int x){return std::clamp((x-391)*read().bars/617,0,read().bars-1);}
+    void selectBars(int x){int b=barAt(x);first=std::min(b,origin);last=std::max(b,origin);redraw();}
+    void resetPlan(Plan& plan){first=0;last=63;lockMode=0;plan.clear();owner->setPlan(plan);}
     struct History {
         Config c;
         std::array<Grid,4> flips;
         KitPtr kit;
+        std::shared_ptr<const Plan> plan;
     };
-    std::vector<History> history;
+    std::vector<History> history,melHistory;
     void remember(){
-        if(!read().drums)return;
+        if(!read().drums){
+            if(melHistory.size()>=24)melHistory.erase(melHistory.begin());
+            melHistory.push_back({read(),{},{},owner->score.snapshot()});return;
+        }
         if(history.size()>=12)history.erase(history.begin());
         // Avoid retaining hundreds of megabytes for repeated full-kit swaps.
         size_t retained=0;
@@ -76,16 +84,95 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             }
             if(retained>128*1024*1024){history.erase(history.begin(),history.begin()+i);break;}
         }
-        History h{read(),{},owner->kit.snapshot()};
+        History h{read(),{},owner->kit.snapshot(),{}};
         for(int i=0;i<4;i++)h.flips[i]=owner->edits(i);
         history.push_back(std::move(h));
     }
-    void back(){
-        if(history.empty())return;
-        auto h=std::move(history.back());history.pop_back();
+    void recall(History h){
         h.c.sound=read().sound;owner->change(h.c);
-        for(int i=0;i<4;i++)for(int j=0;j<5;j++)owner->flips[i][j]=h.flips[i][j];
-        owner->newKit(h.kit);redraw();
+        if(h.c.melody){
+            first=h.plan->first;last=h.plan->last;lockMode=h.plan->lock;
+            owner->setPlan(*h.plan);
+        }else{
+            for(int i=0;i<4;i++)for(int j=0;j<5;j++)owner->flips[i][j]=h.flips[i][j];
+            if(h.kit)owner->newKit(h.kit);
+        }
+        ++owner->revision;redraw();
+    }
+    void back(int index=0){
+        auto& list=read().drums?history:melHistory;
+        if(index<0||index>=int(list.size()))return;
+        auto at=list.end()-1-index;
+        auto h=*at;list.erase(at,list.end());recall(h);
+    }
+    static wstring label(Config c,int role){
+        return (c.drums?wstring(styles[c.style].name):wstring(partNames[role])+L" "+keyName(c.root))+
+            L"  ·  "+to_wstring(c.bank)+wchar_t(L'A'+c.idea)+L"  ·  "+to_wstring(c.bars)+L" m";
+    }
+    bool same(const Instrument::Favorite& f,Config c,const Plan& plan){
+        if(!f.value||((f.value^c.pack())&~(1ULL<<44)))return false;
+        if(c.melody)return !memcmp(&f.plan,&plan,sizeof plan);
+        for(int i=0;i<4;i++)if(f.edits[i]!=owner->edits(i))return false;
+        return true;
+    }
+    Display display(Config c,const Plan& plan){
+        Display d{&plan,first,last,lockMode};
+        std::lock_guard<std::mutex> guard(owner->shelf);
+        for(int i=0;i<4;i++){
+            auto& f=owner->library.slots[i+4*c.drums];
+            if(same(f,c,plan))d.pinned=true;
+            if(popup==Favorites)d.labels[i]=to_wstring(i+1)+L"    "+(f.value?label(Config::read(f.value),f.plan.part):L"Vide");
+        }
+        if(popup==Past){
+            auto& list=c.drums?history:melHistory;
+            for(size_t i=0;i<8;i++){
+                if(i>=list.size()){d.labels[i]=L"—";continue;}
+                auto& h=list[list.size()-i-1];
+                d.labels[i]=to_wstring(i+1)+L"    "+label(h.c,h.plan?h.plan->part:0);
+            }
+        }
+        return d;
+    }
+    void favorite(int index){
+        auto c=read();auto plan=owner->score.snapshot();History h{};
+        {
+            std::lock_guard<std::mutex> guard(owner->shelf);
+            auto* slots=&owner->library.slots[c.drums*4];
+            if(index>=0){
+                const auto& f=slots[index];if(!f.value)return;
+                h.c=Config::read(f.value).asMode(c.drums);h.flips=f.edits;
+                h.plan=std::make_shared<Plan>(f.plan);
+            }else{
+                int free=-1;
+                for(int i=0;i<4;i++){
+                    if(same(slots[i],c,*plan)){free=i;break;}
+                    if(free<0&&!slots[i].value)free=i;
+                }
+                if(free<0){notify(L"Quatre favoris par mode. Rappelle un favori et reclique sur son étoile pour le retirer.");return;}
+                auto& f=slots[free];
+                if(f.value){f=Instrument::Favorite{};notify(L"Favori retiré.");}
+                else{
+                    f.value=c.pack();
+                    if(c.melody)f.plan=*plan;else for(int i=0;i<4;i++)f.edits[i]=owner->edits(i);
+                    notify(c.drums?L"Rythme épinglé. Utilise Sauver kit pour garder les samples séparément.":L"Favori épinglé dans ce projet.");
+                }
+            }
+        }
+        if(index>=0){remember();recall(h);}
+        owner->setDirty(true);redraw();
+    }
+    void importChordFile(const wstring& file){
+        Bytes bytes;Plan plan=*owner->score.snapshot();
+        if(!readBytes(file,bytes,4*1024*1024)||!readHarmony(bytes,plan.chords)){
+            notify(L"Choisis un MIDI d’accords, format 0 ou 1, jusqu’à 4 Mo.");return;
+        }
+        remember();resetPlan(plan);notify(L"Suivi MIDI activé. Clic droit sur le fichier MIDI pour retirer la progression.");
+    }
+    void chordDialog(){
+        wchar_t name[4096]{};OPENFILENAMEW dialog{};dialog.lStructSize=sizeof dialog;dialog.hwndOwner=hwnd;
+        dialog.lpstrFile=name;dialog.nMaxFile=4096;dialog.Flags=OFN_NOCHANGEDIR|OFN_FILEMUSTEXIST|OFN_EXPLORER;
+        dialog.lpstrFilter=L"Accords MIDI (*.mid, *.midi)\0*.mid;*.midi\0\0";
+        if(GetOpenFileNameW(&dialog))importChordFile(name);
     }
     void previewPad(int j){
         if(!read().sound){notify(L"Active Son interne pour préécouter les samples.");return;}
@@ -175,11 +262,13 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             wstring path(length+1,L'\0');
             DragQueryFileW(files,i,path.data(),length+1);path.resize(length);paths.push_back(path);
         }
+        if(read().melody){if(paths.size()==1)importChordFile(paths[0]);return paths.size()==1;}
         return importFiles(paths,j);
     }
     int rowAt(POINT p){
         RECT r{};GetClientRect(hwnd,&r);
         int x=p.x*width/std::max(1,int(r.right)),y=p.y*height/std::max(1,int(r.bottom));
+        if(read().melody && x>=338 && x<=1016 && y>=196 && y<=600)return 5;
         return read().drums && x>=333 && x<1020 && y>=184 && y<524?(y-184)/68:-1;
     }
     struct DropTarget final:IDropTarget{
@@ -235,6 +324,15 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
         if(hover>=PadPlay)return L"Préécouter le son de cette piste.";
         if(hover>=SampleBox)return L"Charger un WAV    /    "+owner->kit.snapshot()->clips[hover-SampleBox]->name.substr(0,53)+L"    ·    Clic droit pour restaurer.";
         switch(hover) {
+            case Star:return L"Épingle la proposition dans le projet ou retire-la de tes favoris.";
+            case Past:return L"Rappelle un état précédent. L’historique repart à zéro à la fermeture de l’éditeur.";
+            case Favorites:return L"Quatre favoris par mode dans ce projet. Les rythmes utilisent le kit actif.";
+            case PartMenu:return L"Choisis une partie à générer. Glisse un fichier MIDI sur la grille pour suivre tes accords.";
+            case LockMenu:return L"Garde le rythme ou les notes à la prochaine génération. En 808, active ou coupe les slides.";
+            case Human:return L"Humanize   "+to_wstring(c.human)+L" / 5    ·    Placement et accents. À zéro, Mélodie reprend le moteur classique.";
+            case HarmonyFile:return L"Charge un MIDI d’accords. Clic droit pour le retirer. Toutes les mesures restent éditables.";
+            case ClearRange:case Range:return L"Glisse pour choisir les mesures à varier. Clic droit pour revenir à toute la phrase.";
+            case SendFL:case SendDrum:return L"Prépare la sélection pour le script Nacre Recevoir dans le Piano Roll de ton instrument.";
             case Key:return L"Auto suit la note du Piano Roll. Choisis une clé pour la fixer.";
             case Lower: case Higher:return L"Changer d’octave fixe la clé. Pour suivre de nouveau le Piano Roll, choisis Auto.";
             case ScaleChoice:return L"La gamme détermine les notes disponibles. Les variantes orientales sont en demi-tons.";
@@ -277,8 +375,9 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             auto c=read();
             std::array<Grid,4> patterns{};
             if(c.drums)for(int i=0;i<4;i++){auto tmp=c;tmp.idea=i;patterns[i]=beat(tmp,owner->edits(i));}
+            auto plan=owner->score.snapshot();
             Canvas(g).paint(c,patterns,*owner->kit.snapshot(),portrait.get(),Meter::decode(owner->meter),owner->tempo,owner->pos,
-                hover,popup,item,hint(c),owner->loop.load(),dropRow,flash,!history.empty());
+                hover,popup,item,hint(c),owner->loop.load(),dropRow,flash,!history.empty(),display(c,*plan));
         }
         Gdiplus::Graphics out(target);
         out.DrawImage(&buffer,0,0,w,h);
@@ -305,6 +404,16 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             if(id>=Solo){owner->newKit(k);info.clear();redraw();return;}
         }
         switch(id) {
+            case PartMenu:{
+                auto plan=*owner->score.snapshot();plan.part=selected;resetPlan(plan);break;
+            }
+            case Past:back(selected);return;
+            case Star:favorite(-1);return;
+            case Favorites:favorite(selected);return;
+            case HarmonyFile:chordDialog();return;
+            case Human:c.human=std::clamp(int(std::lround((x-895)*5./118)),0,5);break;
+            case LockMenu:lockMode=selected;break;
+            case ClearRange:first=0;last=63;break;
             case Key:
                 c.follow=selected==0;
                 if(selected>0){
@@ -348,11 +457,21 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             }
             case IdA: case IdB: case IdC: case IdD:c.idea=id-IdA;break;
             case Prev: case Generate:
+                if(c.melody){
+                    auto plan=*owner->score.snapshot();
+                    Phrase ph;compose(ph,c,plan);
+                    plan.first=first;plan.last=last;plan.lock=lockMode;plan.anchor=c.root;
+                    if(plan.clipped(c.bars)||plan.lock)plan.frozen=ph;else plan.frozen={};
+                    owner->setPlan(plan);
+                }
                 c.bank=1+(c.bank-1+(id==Prev?9998:1))%9999; c.idea=0;break;
             case Play:owner->command=(owner->pos.load()>=0?-1:1);break;
             case Loop:owner->loop=!owner->loop.load();break;
             case Sound:c.sound=1-c.sound;break;
             default:break;
+        }
+        if(c.melody && (c.bars!=read().bars || c.scale!=read().scale || c.mood!=read().mood)){
+            Plan p=*owner->score.snapshot();resetPlan(p);
         }
         if(id!=Play && owner->config.load()!=c.pack())owner->change(c);
         info.clear();redraw();
@@ -366,7 +485,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
     }
     void exportFile(bool drag,bool drums,int lane=-1,bool wave=false) {
         Config c=read();
-        Phrase phrase; phrase.generate(c);
+        Phrase phrase;auto plan=owner->score.snapshot();compose(phrase,c,*plan);
         auto grid=beat(c,owner->edits(c.idea));
         auto sounds=owner->kit.snapshot();
         if(drums)c=sounds->forMidi(c);
@@ -378,7 +497,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
         if(data.empty()){notify(L"Raccourcis la boucle pour exporter un WAV de trois minutes maximum.");return;}
         wstring scale=scales[c.scale].name;
         std::replace(scale.begin(),scale.end(),L'/',L'-');
-        auto label=L"Nacre - "+keyName(c.root)+L" "+scale+L" - "+moods[c.mood].name+
+        auto label=wstring(L"Nacre - ")+partNames[plan->part]+L" - "+keyName(c.root)+L" "+scale+L" - "+moods[c.mood].name+
             L" "+to_wstring(c.bank)+wchar_t(L'A'+c.idea)+L" - "+to_wstring(c.bars)+L" bars.mid";
         if(drums)label=wstring(L"Nacre - Drums ")+styles[c.style].name+L" "+to_wstring(c.bank)+wchar_t(L'A'+c.idea)+L" - "+to_wstring(c.bars)+L" bars.mid";
         if(lane>=0)label=wstring(tracks[lane])+L" - "+label;
@@ -450,7 +569,8 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             case WM_MOUSELEAVE:hover=0;item=-1;redraw();return 0;
             case WM_MOUSEMOVE:{
                 TRACKMOUSEEVENT t{sizeof t,TME_LEAVE,hwnd,0};TrackMouseEvent(&t);
-                if(captured==Density || captured==Swing || captured==Level || (captured>=Gain && captured<Lane)) {lastY=y;edit(captured,x);return 0;}
+                if(captured==Range){selectBars(x);return 0;}
+                if(captured==Human || captured==Density || captured==Swing || captured==Level || (captured>=Gain && captured<Lane)) {lastY=y;edit(captured,x);return 0;}
                 if(captured>=Cell){
                     int hit=which(x,y,read().drums);
                     if(hit>=Cell && hit!=hover){hover=hit;edit(hit,x);}
@@ -467,19 +587,25 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             case WM_LBUTTONDOWN:{
                 if(popup){
                     int choose=itemAt(popup,x,y),id=popup;popup=0;item=-1;
-                    if(choose>=0){if(id!=LoadKit)remember();edit(id,x,choose);}
+                    if(choose>=0){if(id!=LoadKit&&id!=Favorites&&id!=Past&&id!=LockMenu)remember();edit(id,x,choose);}
                     redraw();return 0;
                 }
                 int id=which(x,y,read().drums);
+                if(id==Range){captured=Range;origin=barAt(x);selectBars(x);SetCapture(hwnd);return 0;}
+                if(id==LockMenu){
+                    auto plan=*owner->score.snapshot();
+                    if(plan.part==Sub){remember();plan.slides^=1;owner->setPlan(plan);redraw();return 0;}
+                    if(plan.part==Chords){notify(L"Glisse sur la grille pour choisir les accords à varier.");return 0;}
+                }
                 if(rows(id)){popup=id;item=-1;redraw();return 0;}
-                if(id>=Cell || (id>=Mute && id<Lane) || id==Reset || id==Generate || id==Prev || id==Level || id==Swing || id==Longer || id==Shorter)remember();
+                if((id>=IdA && id<=IdD) || id==Human || id==Density || id==Lower || id==Higher || id>=Cell || (id>=Mute && id<Lane) || id==Reset || id==Generate || id==Prev || id==Level || id==Swing || id==Longer || id==Shorter)remember();
                 if(id>=Gain && id<Lane){
                     startTune=owner->kit.snapshot()->tune[id%10];captured=id;downY=lastY=y;SetCapture(hwnd);
                     if(id< Tune)edit(id,x);
                     return 0;
                 }
                 if(id>=Cell){edit(id,x);captured=id;hover=id;SetCapture(hwnd);return 0;}
-                if(id==Drag || id==Density || id==Swing || id==DragBeat || id==Level || id==WaveOut){
+                if(id==Drag || id==Human || id==Density || id==Swing || id==DragBeat || id==Level || id==WaveOut){
                     captured=id;downX=x;downY=y;SetCapture(hwnd);
                     if(id==Drag || id==DragBeat || id==WaveOut)return 0;
                 }
@@ -494,6 +620,10 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             }
             case WM_RBUTTONDOWN:{
                 int id=which(x,y,read().drums);
+                if(!popup && id==HarmonyFile){
+                    remember();auto plan=*owner->score.snapshot();plan.chords={};resetPlan(plan);
+                }
+                if(!popup && id==Range){first=0;last=63;}
                 if(!popup && id>=Lane && id<Cell)exportFile(false,true,id-Lane);
                 if(!popup && ((id>=SampleBox && id<PadPlay)||(id>=Gain && id<Lane))){
                     remember();auto k=std::make_shared<Kit>(*owner->kit.snapshot());int j=id%10;

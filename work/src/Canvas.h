@@ -29,7 +29,8 @@ struct Box {
 enum Id {Nothing, Sound, Play, Key, Lower, Higher, ScaleChoice, MoodChoice, Shorter,
     Bars, Longer, Density, Swing, IdA, IdB, IdC, IdD, Prev, Generate, Drag,
     MelOn, BeatOn, Style, Level, DragBeat, Reset, Loop, SaveKit, LoadKit, WaveOut, Undo,
-    Match, Stems, Fills, DrumFeel,
+    Match, Stems, Fills, DrumFeel, PartMenu, LockMenu, HarmonyFile, Human, Range, ClearRange,
+    Favorites, Star, Past, Glide, SendFL, SendDrum,
     SampleBox=50,PadPlay=60,Mute=70,Solo=80,Gain=90,Tune=100,Lane=110,Cell=200};
 struct Area {int id; Box b; int mode=0;};
 constexpr Area areas[]={
@@ -41,7 +42,11 @@ constexpr Area areas[]={
     {Density,{419,157,112,38},1},{Swing,{631,157,108,38},1},
     {IdA,{22,433,61,72}},{IdB,{91,433,61,72}},{IdC,{160,433,61,72}},{IdD,{229,433,61,72}},
     {Prev,{22,524,48,54}},{Generate,{78,524,212,54}},
-    {Drag,{820,554,196,44},1},{DragBeat,{890,532,126,32},2},{WaveOut,{764,532,118,32},2},
+    {PartMenu,{338,558,134,40},1},{LockMenu,{480,558,125,40},1},{HarmonyFile,{613,558,124,40},1},
+    {Human,{892,157,124,38},1},{Range,{391,204,617,318},1},{ClearRange,{338,204,52,29},1},
+    {Past,{22,595,113,41}},{Star,{143,595,42,41}},{Favorites,{193,595,97,41}},
+    {SendFL,{745,558,143,40},1},{SendDrum,{890,572,126,32},2},
+    {Drag,{896,558,120,40},1},{DragBeat,{890,532,126,32},2},{WaveOut,{764,532,118,32},2},
     {Style,{338,104,196,40},2},{Level,{733,105,154,38},2},
     {Swing,{562,105,143,38},2},{Reset,{626,532,130,32},2},
     {LoadKit,{338,532,113,32},2},{SaveKit,{459,532,111,32},2},{Undo,{578,532,40,32},2},
@@ -71,9 +76,11 @@ inline int which(int x,int y,bool drums){
     return Nothing;
 }
 constexpr int quickBars[]={1,2,4,8,12,16,24,32,48,64};
-inline int rows(int id){return id==Key?13:id==ScaleChoice?16:id==MoodChoice||id==Style?6:id==Bars?10:id==LoadKit||id==Fills?4:id==DrumFeel?6:0;}
+inline int rows(int id){return id==PartMenu?5:id==LockMenu?3:id==Favorites?4:id==Past?8:id==Key?13:id==ScaleChoice?16:id==MoodChoice||id==Style?6:id==Bars?10:id==LoadKit||id==Fills?4:id==DrumFeel?6:0;}
 inline Box menu(int id) {
     auto b=box(id,id==Style);
+    if(id==PartMenu||id==LockMenu||id==Favorites||id==Past)
+        return {id==Favorites||id==Past?22:b.x,b.y-14-25*rows(id),id==Favorites||id==Past?268:170,10+25*rows(id)};
     if(id==LoadKit)return {338,418,225,110};
     if(id==Fills||id==DrumFeel)return {b.x,b.y-14-25*rows(id),159,10+25*rows(id)};
     return {id==Bars?907:b.x,b.end()+4,id==Bars?109:id==Key?166:id==ScaleChoice?211:b.w,25*rows(id)+10};
@@ -84,6 +91,8 @@ inline int itemAt(int id,int x,int y){
 }
 inline wstring choice(int id,int i){
     if(id==LoadKit){const wchar_t* names[]={L"01   Nacre",L"02   Cendre",L"03   Quartz",L"Ouvrir un fichier .nkit…"};return names[i];}
+    if(id==PartMenu)return partNames[i];
+    if(id==LockMenu){const wchar_t* names[]={L"Libre",L"Rythme fixe",L"Notes fixes"};return names[i];}
     if(id==Fills){const wchar_t* names[]={L"Fills désactivés",L"Fill • Snare",L"Roll • Hats",L"Fill + Roll"};return names[i];}
     if(id==DrumFeel)return L"Humanize   "+to_wstring(i);
     if(id==Key)return i==0?L"Auto • Piano Roll":keys[i-1];
@@ -92,6 +101,12 @@ inline wstring choice(int id,int i){
     if(id==Style)return styles[i].name;
     return to_wstring(quickBars[i]);
 }
+struct Display {
+    const Plan* plan=nullptr;
+    int first=0,last=63,lock=0;
+    bool pinned=false;
+    std::array<wstring,8> labels;
+};
 struct Canvas {
     Gdiplus::Graphics& g;
     explicit Canvas(Gdiplus::Graphics& graphics):g(graphics){
@@ -157,14 +172,14 @@ struct Canvas {
             glyph.Transform(&tx);g.FillPath(&b,&glyph);
         }
     }
-    void artPanel(Config c,Gdiplus::Bitmap* art,int hover,int head,const std::array<Grid,4>& grids){
+    void artPanel(Config c,Gdiplus::Bitmap* art,int hover,int head,const std::array<Grid,4>& grids,const Display& display={}){
         rect(0,0,312,height,0x0b0c0c);
         if(art)g.DrawImage(art,0,0,312,468);
         Gdiplus::LinearGradientBrush fade(Gdiplus::Point(0,242),Gdiplus::Point(0,400),
             Gdiplus::Color(0,11,12,12),color(0x0b0c0c));
         g.FillRectangle(&fade,0,243,312,157);rect(0,400,312,70,0x0b0c0c);
         mark(22,28);
-        mono(L"NA / 03",{155,14,134,27},13,light,2,true);
+        mono(L"NA / 04",{155,14,134,27},13,light,2,true);
         cross(24,222,light);cross(287,222,light);
         wordmark(25,285);
         mono(c.drums?L"02    DRUM SAMPLER":L"01    MELODY ENGINE",{24,349,221,22},12,light);
@@ -185,10 +200,12 @@ struct Canvas {
                 }
                 continue;
             }
-            Phrase subphrase; Config tmp=c;tmp.idea=i;tmp.bars=std::min(4,c.bars);subphrase.generate(tmp);
+            Phrase subphrase;Config tmp=c;tmp.idea=i;
+            if(display.plan)compose(subphrase,tmp,*display.plan);else subphrase.generate(tmp);
+            if(!subphrase.count)continue;
             for(int j=0;j<14;j++){
                 auto note=subphrase.notes[j%subphrase.count];
-                int h=std::clamp(4+int((note.pitch-c.root+4)*1.34)+(note.velocity%4),3,24);
+                int h=std::clamp(4+int((note.pitch-subphrase.notes[0].pitch+4)*1.34)+(note.velocity%4),3,24);
                 rect(b.x+10+j*3,b.y+59-h,2,h,on?mint:0x737975);
             }
         }
@@ -200,13 +217,16 @@ struct Canvas {
             line(99,yy,104,yy,navy,1.7f);line(104,yy,114,551-6*i,navy,1.7f);
             line(114,yy,121,yy,navy,1.7f);line(118,yy-3,121,yy,navy,1.6f);line(118,yy+3,121,yy,navy,1.6f);
         }
-        text(c.drums?L"Générer 4 beats":L"Générer 4 mélos",{135,523,148,54},17,navy,0,true);
-        line(22,609,289,609,stroke);
-        dot(27,636,3,head<0?mint:peach);
-        mono(head<0?L"PRÊT":L"LECTURE",{40,620,123,32},12,sub);
-        mono(L"VST3  /  3.0",{145,620,145,32},12,sub,2);
+        bool some=c.melody&&(display.first||display.last<c.bars-1);
+        text(c.drums?L"Générer 4 beats":some?L"Varier la zone":L"Générer 4 idées",{135,523,148,54},17,navy,0,true);
+        for(int id:{Past,Star,Favorites}){
+            round(box(id),4,hover==id?0x29302c:0x151716,id==Star&&display.pinned?mint:stroke);
+        }
+        text(L"Historique",box(Past),14,hover==Past?mint:light,1,true);
+        text(L"Favoris",box(Favorites),14,hover==Favorites?mint:light,1,true);
+        text(display.pinned?L"★":L"☆",box(Star),22,mint,1,false,L"Segoe UI Symbol");
     }
-    void roll(const Phrase& ph,Config c,int playhead) {
+    void roll(const Phrase& ph,Config c,int playhead,const Display& d) {
         int lo=127,hi=0;
         for(int i=0;i<ph.count;++i){lo=std::min(lo,ph.notes[i].pitch);hi=std::max(hi,ph.notes[i].pitch);}
         lo=std::max(0,lo-1);hi=std::min(127,std::max(hi+1,lo+10));lo=std::max(0,std::min(lo,hi-10));
@@ -215,7 +235,12 @@ struct Canvas {
         auto X=[&](int t){return x+int(std::lround(t*double(w)/ph.ticks));};
         auto Y=[&](int n){return y+int(std::lround((hi-n+.5)*dh));};
         round({338,204,678,319},4,0x0b0c0c,0x2d302f);
-        mono(L"BAR",{350,205,40,22},11,sub);
+        bool cut=d.first||d.last<c.bars-1;
+        if(cut){
+            int a=X(d.first*384),b=X(std::min(c.bars,d.last+1)*384);
+            rect(a,205,b-a,315,0x102017);rect(a,205,b-a,2,mint);
+        }
+        mono(cut?L"TOUT":L"BAR",{348,205,40,22},11,cut?mint:sub);
         g.SetSmoothingMode(Gdiplus::SmoothingModeNone);
         for(int i=hi;i>=lo;--i){
             int a=Y(i);bool tonic=i%12==c.root%12;
@@ -242,7 +267,7 @@ struct Canvas {
             auto n=ph.notes[i];
             int a=X(n.time),b=X(n.time+n.length),v=Y(n.pitch),hh=std::clamp(int(dh)-3,4,13);
             bool on=playhead>=n.time && playhead<n.time+n.length;
-            Ink col=!c.melody?0x505650:on?peach:n.pitch%12==c.root%12?mint:light;
+            Ink col=on||n.glide?peach:n.pitch%12==c.root%12?mint:light;
             int len=std::max(2,b-a-1);
             rect(a+1,v-hh/2,len,hh,col);
             if(hh>=12 && len>=34)mono(keyName(n.pitch),{a+5,v-8,len-6,16},10,0x151515,0,true);
@@ -268,10 +293,10 @@ struct Canvas {
         line(x+14,y+11,x,y+11,c);line(x,y+11,x,y,c);line(x,y+4,x+14,y+4,c);
     }
     void paint(Config c, const std::array<Grid,4>& grids, const Kit& kit,Gdiplus::Bitmap* art, Meter meter,int bpm,int head,
-               int hover,int popup,int item,const wstring& status,bool loop,int drop,int flash,bool undo) {
+               int hover,int popup,int item,const wstring& status,bool loop,int drop,int flash,bool undo,const Display& display) {
         auto grid=grids[c.idea];
         g.Clear(color(bg));
-        artPanel(c,art,hover,head,grids);line(312,0,312,height,stroke);
+        artPanel(c,art,hover,head,grids,display);line(312,0,312,height,stroke);
         auto hot=[&](int id){return hover==id || popup==id;};
         auto button=[&](int id,Ink fill=field,Ink border=stroke){
             round(box(id,c.drums),4,hot(id)?0x282e2a:fill,hot(id)?0x728077:border);
@@ -350,21 +375,31 @@ struct Canvas {
         };
         slider(Swing,c.swing,10);
         if(c.melody){
-            Phrase ph;ph.generate(c);
+            const auto& plan=*display.plan;
+            Phrase ph;compose(ph,c,plan);
             mono(L"DENSITÉ",{338,156,76,40},13,sub);
             for(int i=0;i<5;++i)rect(419+i*23,172,18,8,i<c.density?light:hot(Density)?0x606661:stroke);
             mono(L"SWING",{569,156,60,40},13,sub);
             mono(to_wstring(c.swing),{745,156,35,40},13,light,1);
-            mono(to_wstring(ph.count)+L" NOTES",{807,156,209,40},13,sub,2);
-            roll(ph,c,head);
-            mono(L"NOTES DE LA GAMME",{338,534,400,24},12,sub);
-            for(int j=0;j<scales[c.scale].n;++j){
-                int n=(c.root+scales[c.scale].notes[j])%12;
-                Box b{338+51*j,563,44,33};
-                round(b,3,j?field:0x16271c,j?stroke:0x427553);
-                mono(keys[n],b,15,j?light:mint,1,true);
+            mono(L"HUMANIZE",{798,156,91,40},13,sub);
+            slider(Human,c.human,5);
+            roll(ph,c,head,display);
+            mono(L"PARTIE",{338,529,120,25},12,sub);
+            mono(plan.part==Sub?L"GLISSEMENT":plan.part==Chords?L"VARIATION":L"VERROU",{480,529,122,25},12,sub);
+            mono(L"SUIVI ACCORDS",{613,529,123,25},12,sub);
+            mono(L"PIANO ROLL",{745,529,142,25},12,sub);
+            mono(to_wstring(ph.count)+L" NOTES",{896,529,120,25},12,sub,2);
+            for(int id:{PartMenu,LockMenu,HarmonyFile}){
+                bool source=id==HarmonyFile,part=id==PartMenu;
+                bool on=source?plan.chords.beats>0:part||display.lock>0;
+                button(id,on?0x18251e:field,on?0x386146:stroke);
+                auto b=box(id);
+                wstring label=part?partNames[plan.part]:source?(plan.chords.beats?L"MIDI × "+to_wstring(plan.chords.beats/4):L"+ Fichier MIDI"):
+                    plan.part==Sub?(plan.slides?L"Slides   On":L"Slides   Off"):plan.part==Chords?L"Par zone":choice(id,display.lock);
+                text(label,{b.x+11,b.y-1,b.w-16,b.h},14,on?mint:light,0,true);
+                if(!source&&(part||plan.part!=Chords&&plan.part!=Sub))arrow(b.right()-15,b.y+20,sub,popup!=id);
             }
-            exportButton(Drag,L"Glisser le MIDI");
+            exportButton(Drag,L"MIDI");
         }else{
             slider(Level,c.level,10);
             mono(to_wstring(c.swing),{656,79,49,23},12,light,2);
@@ -438,17 +473,23 @@ struct Canvas {
             text(L"Réinitialiser",box(Reset),13,light,1);
             exportButton(WaveOut,L"WAV");exportButton(DragBeat,L"MIDI");
         }
+        int send=c.drums?SendDrum:SendFL;
+        round(box(send),4,hot(send)?0xbaffcb:mint);
+        text(L"Envoyer à FL",box(send),14,navy,1,true);
         line(338,613,1016,613,stroke);
-        text(status,{338,614,678,42},13,sub);
+        auto state=g.Save();
+        g.SetClip(Gdiplus::Rect(338,614,680,43));
+        text(status,{338,614,678,42},status.size()>100?11:13,sub);
+        g.Restore(state);
         if(popup){
             Box r=menu(popup);round({r.x+3,r.y+4,r.w,r.h},4,0x070807);
             round(r,4,0x1d201f,0x505652);
             for(int i=0;i<rows(popup);++i){
-                bool selected=popup==Key?(c.follow?i==0:i==1+c.root%12):
+                bool selected=popup==PartMenu?i==display.plan->part:popup==LockMenu?i==display.lock:popup==Key?(c.follow?i==0:i==1+c.root%12):
                     popup==Fills?i==c.fills:popup==DrumFeel?i==c.human:popup==ScaleChoice?i==c.scale:popup==MoodChoice?i==c.mood:popup==Style?i==c.style:popup==Bars&&c.bars==quickBars[i];
                 int y=r.y+5+i*25;
                 if(i==item)round({r.x+4,y,r.w-8,25},2,0x343936);
-                text(choice(popup,i),{r.x+13,y,r.w-23,25},14,selected?mint:light,0,selected);
+                text(popup==Favorites||popup==Past?display.labels[i]:choice(popup,i),{r.x+13,y,r.w-23,25},14,selected?mint:light,0,selected);
                 if(selected)dot(r.right()-13,y+13,3,mint);
             }
         }

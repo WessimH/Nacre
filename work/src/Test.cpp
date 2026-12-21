@@ -380,6 +380,49 @@ int main(int argc,char** argv){
             std::ofstream raw("Shot-"+std::to_string(j)+".raw",std::ios::binary);
             for(auto sample:data){int16_t pcm=int16_t(std::round(32767.*std::clamp(double(sample),-.99,.99)));raw.write(reinterpret_cast<char*>(&pcm),2);}
         }
+        press(MelOn);
+        original.seek(0,0,nullptr);CHECK(unit->setState(&original)==kResultOk);
+        pick(Key,3);pick(PartMenu,Topline);
+        auto currentPlan=[&](){
+            MemoryStream mem;CHECK(unit->getState(&mem)==kResultOk);
+            auto first=reinterpret_cast<unsigned char*>(mem.getData())+68;
+            Plan plan;memcpy(&plan,first+u32(first-4),sizeof plan);CHECK(plan.valid());return plan;
+        };
+        CHECK(currentPlan().part==Topline);press(Star);
+        click(825,380);pick(LockMenu,1);press(Generate);
+        auto changed=currentPlan();
+        CHECK(changed.lock==1 && changed.first==2 && changed.last==2 && changed.frozen.count>0);
+        screenshot(child,L"zone.png");
+        pick(Favorites,0);CHECK(state().bank==1 && currentPlan().part==Topline);
+        pick(Past,0);CHECK(state().bank==2);
+        pick(Favorites,0);
+        for(int role:{Topline,Chords,Sub,Counter}){
+            pick(PartMenu,role);
+            if(role==Topline)screenshot(child,L"topline.png");
+            auto plan=currentPlan();CHECK(plan.part==role);
+            Phrase phrase;compose(phrase,state(),plan);
+            auto name="Part-"+std::to_string(role);
+            CHECK(saveBytes(name+".mid",midi(phrase,{})));
+            std::ofstream raw(name+".raw",std::ios::binary);
+            press(Play);int ons=0,offs=0;
+            for(int n=0;n<797;n++){
+                inputs.clear();outputs.clear();d.numSamples=512;
+                CHECK(audio->process(d)==kResultOk);
+                for(int i=0;i<512;i++){
+                    CHECK(std::isfinite(a[i])&&std::abs(a[i])<1.01f);
+                    int16_t v=int16_t(std::lround(a[i]*32767));raw.write(reinterpret_cast<char*>(&v),2);
+                }
+                for(int e=0;e<outputs.getEventCount();e++){
+                    Event ev{};outputs.getEvent(e,ev);
+                    if(ev.type==Event::kNoteOnEvent)++ons;
+                    if(ev.type==Event::kNoteOffEvent)++offs;
+                }
+            }
+            CHECK(ons==phrase.count && ons==offs);
+        }
+        pick(PartMenu,Lead);drop({L"Part-2.mid"},0);CHECK(currentPlan().chords.beats==16);
+        press(BeatOn);pick(Fills,3);pick(DrumFeel,2);CHECK(state().fills==3&&state().human==2);
+        std::cout<<"Variation UI, favorites, MIDI drop and all 4 new parts in VST host PASS."<<std::endl;
         CHECK(view->removed()==kResultOk);view->release();DestroyWindow(parent);
         audio->setProcessing(false);unit->setActive(false);
     }
