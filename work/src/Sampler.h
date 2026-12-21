@@ -230,7 +230,7 @@ struct Player {
     }
 };
 // Exact-length stereo 24-bit drum bounce, using the same sampler as live playback.
-inline Bytes bounce(Config c, Grid grid, const Kit& kit,Meter meter,double bpm) {
+inline Bytes bounce(Config c, Grid grid, const Kit& kit,Meter meter,double bpm,int lane=-1) {
     constexpr int sr=48000;
     if(!std::isfinite(bpm)||bpm<1)return {};
     const double perTick=sr*60.*meter.beats()/(384.*bpm);
@@ -243,13 +243,14 @@ inline Bytes bounce(Config c, Grid grid, const Kit& kit,Meter meter,double bpm) 
     put(16,16);put(20,1,2);put(22,2,2);put(24,sr);put(28,sr*6);put(32,6,2);put(34,24,2);
     memcpy(data.data()+36,"data",4);put(40,uint32_t(count*6));
     Player player;player.sync(kit,sr);
-    int k=0;
+    int k=0;auto stroke=strokeAt(0,c,grid);
+    Kit mix=kit;if(lane>=0)mix.solo=lane;
     for(size_t i=0;i<count;i++){
-        if(k<c.bars*16 && i>=size_t(std::llround(hitTime(k,c)*perTick))){
-            for(int j=0;j<5;++j)if(!kit.muted(c,j)&&(grid[j]>>(k%16)&1))player.fire(j,velocity(j,k%16,k/16,c));
-            ++k;
+        while(k<c.bars*16*subdivisions(c) && i>=size_t(std::llround(stroke.time*perTick))){
+            for(int j=0;j<5;++j)if((lane>=0||!kit.muted(c,j))&&(stroke.mask>>j&1))player.fire(j,stroke.strength(j,c));
+            stroke=strokeAt(++k,c,grid);
         }
-        Frame s=player.render(c,kit);
+        Frame s=player.render(c,mix);
         double fade=std::min(1.,(count-i)/96.);
         put(44+int(i)*6,uint32_t(int32_t(std::round(s.l*8388607.*fade))),3);
         put(47+int(i)*6,uint32_t(int32_t(std::round(s.r*8388607.*fade))),3);

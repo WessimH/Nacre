@@ -10,7 +10,8 @@
 #include <fstream>
 #include <filesystem>
 #include <cwchar>
-#include "Sampler.h"
+#include "DrumFiles.h"
+#include "ChordFile.h"
 
 namespace nacre {
 using std::wstring;
@@ -28,6 +29,7 @@ struct Box {
 enum Id {Nothing, Sound, Play, Key, Lower, Higher, ScaleChoice, MoodChoice, Shorter,
     Bars, Longer, Density, Swing, IdA, IdB, IdC, IdD, Prev, Generate, Drag,
     MelOn, BeatOn, Style, Level, DragBeat, Reset, Loop, SaveKit, LoadKit, WaveOut, Undo,
+    Match, Stems, Fills, DrumFeel,
     SampleBox=50,PadPlay=60,Mute=70,Solo=80,Gain=90,Tune=100,Lane=110,Cell=200};
 struct Area {int id; Box b; int mode=0;};
 constexpr Area areas[]={
@@ -39,10 +41,11 @@ constexpr Area areas[]={
     {Density,{419,157,112,38},1},{Swing,{631,157,108,38},1},
     {IdA,{22,433,61,72}},{IdB,{91,433,61,72}},{IdC,{160,433,61,72}},{IdD,{229,433,61,72}},
     {Prev,{22,524,48,54}},{Generate,{78,524,212,54}},
-    {Drag,{820,554,196,44},1},{DragBeat,{887,552,129,42},2},{WaveOut,{747,552,131,42},2},
+    {Drag,{820,554,196,44},1},{DragBeat,{890,532,126,32},2},{WaveOut,{764,532,118,32},2},
     {Style,{338,104,196,40},2},{Level,{733,105,154,38},2},
-    {Swing,{562,105,143,38},2},{Reset,{626,552,94,42},2},
-    {LoadKit,{338,552,113,42},2},{SaveKit,{459,552,111,42},2},{Undo,{578,552,40,42},2}
+    {Swing,{562,105,143,38},2},{Reset,{626,532,130,32},2},
+    {LoadKit,{338,532,113,32},2},{SaveKit,{459,532,111,32},2},{Undo,{578,532,40,32},2},
+    {Match,{338,572,162,32},2},{DrumFeel,{508,572,110,32},2},{Fills,{626,572,130,32},2},{Stems,{764,572,118,32},2}
 };
 inline Box box(int id,bool drums=false){
     if(id>=Cell)return {587+((id-Cell)%16)*27,195+((id-Cell)/16)*68,23,48};
@@ -68,10 +71,11 @@ inline int which(int x,int y,bool drums){
     return Nothing;
 }
 constexpr int quickBars[]={1,2,4,8,12,16,24,32,48,64};
-inline int rows(int id){return id==Key?13:id==ScaleChoice?16:id==MoodChoice||id==Style?6:id==Bars?10:id==LoadKit?4:0;}
+inline int rows(int id){return id==Key?13:id==ScaleChoice?16:id==MoodChoice||id==Style?6:id==Bars?10:id==LoadKit||id==Fills?4:id==DrumFeel?6:0;}
 inline Box menu(int id) {
     auto b=box(id,id==Style);
-    if(id==LoadKit)return {338,438,225,110};
+    if(id==LoadKit)return {338,418,225,110};
+    if(id==Fills||id==DrumFeel)return {b.x,b.y-14-25*rows(id),159,10+25*rows(id)};
     return {id==Bars?907:b.x,b.end()+4,id==Bars?109:id==Key?166:id==ScaleChoice?211:b.w,25*rows(id)+10};
 }
 inline int itemAt(int id,int x,int y){
@@ -80,6 +84,8 @@ inline int itemAt(int id,int x,int y){
 }
 inline wstring choice(int id,int i){
     if(id==LoadKit){const wchar_t* names[]={L"01   Nacre",L"02   Cendre",L"03   Quartz",L"Ouvrir un fichier .nkit…"};return names[i];}
+    if(id==Fills){const wchar_t* names[]={L"Fills désactivés",L"Fill • Snare",L"Roll • Hats",L"Fill + Roll"};return names[i];}
+    if(id==DrumFeel)return L"Humanize   "+to_wstring(i);
     if(id==Key)return i==0?L"Auto • Piano Roll":keys[i-1];
     if(id==ScaleChoice)return scales[i].name;
     if(id==MoodChoice)return moods[i].name;
@@ -417,12 +423,18 @@ struct Canvas {
             }
             line(338,524,1016,524,stroke);
             for(int id:{LoadKit,SaveKit,Undo,Reset})button(id);
-            folder(350,568,light);
-            text(L"Ouvrir kit",{375,551,80,42},13,light,0,true);
+            folder(350,543,light);
+            for(int id:{Match,Fills,Stems,DrumFeel})button(id);
+            folder(350,583,mint);
+            text(L"Matcher dossier",{374,571,123,32},13,mint,0,true);
+            text(choice(DrumFeel,c.human),box(DrumFeel),13,light,1);
+            text(c.fills?choice(Fills,c.fills):L"Fills   /   Off",box(Fills),13,c.fills?mint:light,1);
+            text(L"Stems  ×  5",box(Stems),13,mint,1,true);
+            text(L"Ouvrir kit",{375,531,80,32},13,light,0,true);
             text(L"Sauver kit",box(SaveKit),13,light,1,true);
             Ink back=undo?mint:0x676f6a;
-            line(589,573,595,567,back,1.6f);line(589,573,595,579,back,1.6f);
-            line(589,573,605,573,back,1.6f);line(605,573,605,579,back,1.6f);
+            line(589,548,595,542,back,1.6f);line(589,548,595,554,back,1.6f);
+            line(589,548,605,548,back,1.6f);line(605,548,605,554,back,1.6f);
             text(L"Réinitialiser",box(Reset),13,light,1);
             exportButton(WaveOut,L"WAV");exportButton(DragBeat,L"MIDI");
         }
@@ -433,7 +445,7 @@ struct Canvas {
             round(r,4,0x1d201f,0x505652);
             for(int i=0;i<rows(popup);++i){
                 bool selected=popup==Key?(c.follow?i==0:i==1+c.root%12):
-                    popup==ScaleChoice?i==c.scale:popup==MoodChoice?i==c.mood:popup==Style?i==c.style:popup==Bars&&c.bars==quickBars[i];
+                    popup==Fills?i==c.fills:popup==DrumFeel?i==c.human:popup==ScaleChoice?i==c.scale:popup==MoodChoice?i==c.mood:popup==Style?i==c.style:popup==Bars&&c.bars==quickBars[i];
                 int y=r.y+5+i*25;
                 if(i==item)round({r.x+4,y,r.w-8,25},2,0x343936);
                 text(choice(popup,i),{r.x+13,y,r.w-23,25},14,selected?mint:light,0,selected);

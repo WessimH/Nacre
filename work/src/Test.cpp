@@ -71,6 +71,29 @@ int main(int argc,char** argv){
     CHECK(argc==2);
     engineTest();
     compositionTest();
+    {
+        Kit kit;CHECK(matchFolder(L"Cendre",kit,991)==5);
+        for(int j=0;j<5;j++)CHECK(classify(kit.clips[j]->name)==j);
+        Config c;c=c.asMode(true);c.human=4;c.fills=3;c.bars=1;
+        CHECK(Config::read(c.pack()).pack()==c.pack());
+        int prev=0,rolls=0;
+        for(int k=0;k<32;k++){
+            auto s=strokeAt(k,c,beat(c));CHECK(s.time>=prev && s.time+s.length<=384);
+            prev=s.time+s.length;
+            if(s.roll && s.mask)++rolls;
+        }
+        CHECK(rolls>=2);
+        std::filesystem::create_directories(L"stem-tests");
+        auto out=stems(L"stem-tests",c,beat(c),kit,{},120);
+        CHECK(!out.empty());
+        for(int j=0;j<5;j++){
+            Bytes raw;
+            auto path=out/(std::to_wstring(j+1)+L" - "+tracks[j]);
+            CHECK(readBytes(path.wstring()+L".wav",raw,MaxFile)&&raw.size()==44+96000*6);
+            CHECK(readBytes(path.wstring()+L".mid",raw,MaxFile)&&raw==drumMidi(c,beat(c),{},j));
+        }
+        std::cout<<"Folder matcher, snare fill, hat roll, stems and C5 tracks PASS."<<std::endl;
+    }
     auto lib=LoadLibraryA(argv[1]);CHECK(lib);
     auto init=reinterpret_cast<bool(*)()>(GetProcAddress(lib,"InitDll"));
     auto done=reinterpret_cast<bool(*)()>(GetProcAddress(lib,"ExitDll"));
