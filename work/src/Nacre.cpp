@@ -6,6 +6,7 @@
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include <atomic>
 #include "Sampler.h"
+#include "ChordFile.h"
 
 namespace nacre {
 using namespace Steinberg;
@@ -14,9 +15,19 @@ using namespace Steinberg::Vst;
 // Percussive electric keys. Each note has its own release to avoid discontinuities.
 struct Voice {
     double phase=0, step=0, env=0, bright=0, attack=0, gain=0;
-    bool released=true;
+    bool released=true,sub=false;
+    double target=0,increment=0;
+    int ramp=0,pitch=-1,end=0;
+    void bass(Note n,double sr,int from){
+        play(n,sr);sub=true;target=step;
+        if(n.glide && from>=0){
+            step=target*std::exp2((from-n.pitch)/12.);
+            ramp=int(.048*sr);increment=(target-step)/ramp;
+        }
+    }
     void play(Note n,double sr) {
         step=6.28318530718*440.*std::exp2((n.pitch-69)/12.)/sr;
+        sub=false;ramp=0;pitch=n.pitch;end=n.time+n.length;
         phase=0; env=1; bright=1; attack=0;
         gain=.245*n.velocity/127.;
         released=false;
@@ -24,10 +35,12 @@ struct Voice {
     double render(double attackRate,double decay,double damp,double fade){
         if(env<.00005) return 0;
         double tone=std::sin(phase);
-        if(step<1.54) tone+=bright*(.33*std::sin(phase*2)+.18*std::sin(phase*2.997));
+        if(ramp){step+=increment;--ramp;}
+        if(sub)tone=2.2*std::tanh(1.45*tone+.21*std::sin(phase*2));
+        else if(step<1.54) tone+=bright*(.33*std::sin(phase*2)+.18*std::sin(phase*2.997));
         attack=std::min(1.,attack+attackRate);
         phase+=step;
-        env*=released?fade:decay;
+        env*=released?fade:sub?(.8+.2*decay):decay;
         bright*=damp;
         return gain*attack*env*tone;
     }
@@ -82,6 +95,19 @@ public:
         flips[idea][j].fetch_xor(uint16_t(1u<<step));++revision;setDirty(true);
     }
     KitStore kit;
+    SnapshotStore<Plan> score;
+    struct Favorite {
+        uint64_t value=0;
+        std::array<Grid,4> edits{};
+        Plan plan;
+    };
+    struct Library {Favorite slots[8];};
+    Library library{};
+    std::mutex shelf;
+    std::atomic<unsigned> scoreRevision{0};
+    void setPlan(const Plan& p){
+        score.publish(std::make_shared<Plan>(p));++scoreRevision;++revision;setDirty(true);
+    }
     std::atomic<int> audition{0};
     std::atomic<uint64_t> inactive{Config{}.asMode(true).pack()};
     void switchMode(bool drums){
@@ -98,7 +124,7 @@ public:
     }
     tresult PLUGIN_API getState(IBStream* st) override try {
         if(!st) return kInvalidArgument;
-        uint64_t data[2]={0x0331455243414EULL,config.load()};
+        uint64_t data[2]={0x0431455243414EULL,config.load()};
         int32 n=0;
         if(st->write(data,sizeof data,&n)!=kResultOk || n!=sizeof data)return kResultFalse;
         for(int i=0;i<4;++i){
@@ -113,6 +139,10 @@ public:
             int32 chunk=std::min<int32>(65536,size-offset);
             if(st->write(payload.data()+offset,chunk,&n)!=kResultOk||n!=chunk)return kResultFalse;
         }
+        auto plan=score.snapshot();
+        if(st->write(const_cast<Plan*>(plan.get()),sizeof(Plan),&n)!=kResultOk||n!=sizeof(Plan))return kResultFalse;
+        std::lock_guard<std::mutex> guard(shelf);
+        if(st->write(&library,sizeof library,&n)!=kResultOk||n!=sizeof library)return kResultFalse;
         return kResultOk;
     } catch(...){return kResultFalse;}
     tresult PLUGIN_API setState(IBStream* st) override try {
@@ -123,13 +153,13 @@ public:
         Config c=Config::read(data[1]);
         Grid saved[4]{};
         if(data[0]==0x0131455243414EULL){c.drums=0;c.melody=1;c.level=7;}
-        else if(data[0]==0x0231455243414EULL || data[0]==0x0331455243414EULL){
+        else if(data[0]==0x0231455243414EULL || data[0]==0x0331455243414EULL || data[0]==0x0431455243414EULL){
             for(auto& grid:saved)if(st->read(grid.data(),sizeof grid,&n)!=kResultOk || n!=sizeof grid)return kResultFalse;
         }else return kResultFalse;
         c=c.asMode(c.drums && !c.melody);
         uint64_t other=c.asMode(!c.drums).pack();
         KitPtr next=std::make_shared<Kit>();
-        if(data[0]==0x0331455243414EULL){
+        if(data[0]==0x0331455243414EULL || data[0]==0x0431455243414EULL){
             int32 size=0;
             if(st->read(&other,8,&n)!=kResultOk || n!=8 || st->read(&size,4,&n)!=kResultOk || n!=4 ||
                 size<36 || size>int32(MaxKit))return kResultFalse;
@@ -140,6 +170,15 @@ public:
             }
             next=restoreKit(payload);if(!next)return kResultFalse;
         }
+        auto plan=std::make_shared<Plan>();
+        auto favorites=std::make_unique<Library>();
+        if(data[0]==0x0431455243414EULL){
+            if(st->read(plan.get(),sizeof(Plan),&n)!=kResultOk||n!=sizeof(Plan)||!plan->valid())return kResultFalse;
+            if(st->read(favorites.get(),sizeof(Library),&n)!=kResultOk||n!=sizeof(Library))return kResultFalse;
+            for(auto& slot:favorites->slots)if(!slot.plan.valid())return kResultFalse;
+        }
+        {std::lock_guard<std::mutex> guard(shelf);library=*favorites;}
+        score.publish(plan);++scoreRevision;
         inactive=Config::read(other).asMode(!c.drums).pack();
         kit.publish(next);audition=0;loop=false;
         for(int i=0;i<4;++i)for(int j=0;j<5;++j)flips[i][j]=saved[i][j];
@@ -173,7 +212,7 @@ public:
         }
         setDirty(true);
     }
-    std::atomic<uint64_t> config{Config{}.pack()};
+    std::atomic<uint64_t> config{Config{}.pack()|(3ULL<<59)};
     std::atomic<int> command{0},pos{-1},meter{1028},tempo{1200};
     std::atomic<bool> loop{false};
 private:
@@ -202,19 +241,26 @@ private:
             }
         }
     }
-    std::array<Voice,6> voices{};
+    std::array<Voice,12> voices{};
     int cursor=0,active=-1,voice=0;
+    unsigned generatedPlan=0;
+    bool sub=false;
+    uint64_t keyFor(Config c)const{return c.pack()&~(1ULL<<44);}
     bool playing=false,hostRunning=false,hasPosition=false,preview=false;
     double tick=0,bpm=120,nextBeat=0;
     uint64_t generated=0;
-    void sendOff(ProcessData& d,int offset) {
-        if(active<0) return;
+    void releaseNote(ProcessData& d,int offset,Voice& v){
+        int pitch=v.pitch;
+        if(v.released||pitch<0)return;
         if(d.outputEvents) {
             Event e{}; e.type=Event::kNoteOffEvent; e.sampleOffset=offset;
-            e.noteOff.pitch=int16(active); e.noteOff.noteId=active;
+            e.noteOff.pitch=int16(pitch); e.noteOff.noteId=pitch;
             d.outputEvents->addEvent(e);
         }
-        voices[voice].released=true;
+        v.released=true;
+    }
+    void sendOff(ProcessData& d,int offset){
+        for(auto& v:voices)releaseNote(d,offset,v);
         active=-1;
     }
     void stop(ProcessData& d,int offset) {
@@ -223,14 +269,20 @@ private:
     }
     void begin(ProcessData& d,int offset,Config c) {
         sendOff(d,offset);drumOff(d,offset);step=0;
-        uint64_t key=c.pack()&((1ULL<<44)-1);
+        uint64_t key=keyFor(c);
         if(c.drums){seq.count=0;seq.ticks=c.bars*384;generated=key;}
-        else if(key!=generated){seq.generate(c);generated=key;}
+        else if(key!=generated||generatedPlan!=scoreRevision.load()){
+            generatedPlan=scoreRevision.load();
+            auto plan=score.acquire();compose(seq,c,*plan);sub=plan->part==Sub;
+            score.release();generated=key;
+        }
         playing=true; cursor=0; tick=0;
     }
     void strike(ProcessData& d,int offset,Note n,double sr) {
-        sendOff(d,offset);
-        voice=(voice+1)%6; voices[voice].play(n,sr);
+        voice=(voice+1)%int(voices.size());
+        releaseNote(d,offset,voices[voice]);
+        if(sub)voices[voice].bass(n,sr,active);
+        else voices[voice].play(n,sr);
         active=n.pitch;
         if(d.outputEvents) {
             Event e{}; e.type=Event::kNoteOnEvent; e.sampleOffset=offset;
@@ -280,7 +332,7 @@ public:
         int hit=audition.exchange(0);
         if(c.drums && hit>0 && hit<=5 && d.processMode!=kOffline)player.fire(hit-1,110,true);
         if(request>0){preview=true;begin(d,0,c);}
-        else if(playing && generated!=(c.pack()&((1ULL<<44)-1)))begin(d,0,c);
+        else if(playing && (generated!=keyFor(c)||(!c.drums&&generatedPlan!=scoreRevision.load())))begin(d,0,c);
         bool cycle=loop.load() && d.processMode!=kOffline;
         const double advance=bpm*384./(60.*sr*Meter::decode(meter.load()).beats());
         const double attackRate=1./(.004*sr),decay=std::exp(-2.8/sr),damp=std::exp(-6./sr),fade=std::exp(-21./sr);
@@ -307,11 +359,8 @@ public:
                 preview=false;begin(d,i,c); next();
             }
             if(playing){
-                if(active>=0 && cursor>0) {
-                    auto& n=seq.notes[cursor-1];
-                    if(tick+.0000001>=n.time+n.length) sendOff(d,i);
-                }
-                if(cursor<seq.count && tick+.0000001>=seq.notes[cursor].time){
+                if(c.melody)for(auto& v:voices)if(!v.released && tick+.0000001>=v.end)releaseNote(d,i,v);
+                while(cursor<seq.count && tick+.0000001>=seq.notes[cursor].time){
                     if(c.melody)strike(d,i,seq.notes[cursor],sr);
                     ++cursor;
                 }

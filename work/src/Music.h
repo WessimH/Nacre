@@ -12,6 +12,7 @@ inline std::wstring keyName(int p) { return keys[p%12] + std::to_wstring(p/12); 
 struct Config {
     int root=60, follow=1, scale=0, mood=0, bars=4, density=3, swing=2, bank=1, idea=0, sound=1;
     int style=0, drums=0, melody=1, level=7, mutes=0;
+    int human=0, fills=0;
     Config asMode(bool drum)const{
         auto c=*this;c.drums=drum;c.melody=!drum;return c;
     }
@@ -20,20 +21,20 @@ struct Config {
            | uint64_t(bars-1)<<15 | uint64_t(density-1)<<21 | uint64_t(swing)<<24
            | uint64_t(bank)<<28 | uint64_t(idea)<<42 | uint64_t(sound)<<44
            | uint64_t(style)<<45 | uint64_t(drums)<<48 | uint64_t(melody)<<49
-           | uint64_t(level)<<50 | uint64_t(mutes)<<54;
+           | uint64_t(level)<<50 | uint64_t(mutes)<<54 | uint64_t(human)<<59 | uint64_t(fills)<<62;
     }
     static Config read(uint64_t u) {
         return {int(u&127),int((u>>7)&1),int((u>>8)&15),int((u>>12)&7)%6,
            int((u>>15)&63)+1,int((u>>21)&7)%5+1,int((u>>24)&15)%11,
            std::clamp(int((u>>28)&16383),1,9999),int((u>>42)&3),int((u>>44)&1),
-           int((u>>45)&7)%6,int((u>>48)&1),int((u>>49)&1),int((u>>50)&15)%11,int((u>>54)&31)};
+           int((u>>45)&7)%6,int((u>>48)&1),int((u>>49)&1),int((u>>50)&15)%11,int((u>>54)&31),int((u>>59)&7)%6,int(u>>62)};
     }
 };
 struct Rng {
     uint32_t x;
     int draw(int n) { x = x*1664525u+1013904223u; return (x >> 8) % n; }
 };
-struct Note { int time, length, pitch, velocity; };
+struct Note { int time, length, pitch, velocity, glide=0; };
 struct Phrase {
     std::array<Note,64*12> notes{};
     int count=0;
@@ -112,16 +113,23 @@ inline Bytes midi(const Phrase& phrase, Meter meter) {
         for(;bits>0;bits-=7) out.push_back(128|((n>>bits)&127));
         out.push_back(n&127);
     };
-    int last=0;
+    struct EventPoint { int time, status, pitch, vel; };
+    std::vector<EventPoint> points;
     auto tick=[&](int t) { return int(std::lround(t * meter.beats() * 2.5)); };
     for(int i=0;i<phrase.count;++i){
         const auto& note=phrase.notes[i];
         int t=tick(note.time),end=tick(note.time+note.length);
-        delta(t-last);
-        out.insert(out.end(),{144,uint8_t(note.pitch),uint8_t(note.velocity)});
-        delta(end-t);
-        out.insert(out.end(),{128,uint8_t(note.pitch),0});
-        last=end;
+        points.push_back({t,144,note.pitch,note.velocity});
+        points.push_back({std::min(tick(phrase.ticks),std::max(t+1,end)),128,note.pitch,0});
+    }
+    std::stable_sort(points.begin(),points.end(),[](auto a,auto b){
+        return a.time!=b.time?a.time<b.time:a.status<b.status;
+    });
+    int last=0;
+    for(auto e:points){
+        delta(e.time-last);
+        out.insert(out.end(),{uint8_t(e.status),uint8_t(e.pitch),uint8_t(e.vel)});
+        last=e.time;
     }
     delta(tick(phrase.ticks)-last);
     out.insert(out.end(),{255,47,0});

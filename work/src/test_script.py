@@ -43,6 +43,7 @@ flp.score = Score()
 form = plugin['createDialog']()
 apply = plugin['apply']
 melody = plugin['melody']
+form['Humanize'] = 0
 expected = defaultdict(list)
 for row in Path('checks.tsv').read_text().splitlines():
     values = tuple(map(int, row.split()))
@@ -52,6 +53,14 @@ for params, result in expected.items():
 
 assert len(expected)==384
 print('VST/script match on', len(expected), 'phrases,',sum(map(len,expected.values())),'notes.')
+natural = defaultdict(list)
+for row in Path('natural.tsv').read_text().splitlines():
+    values = tuple(map(int, row.split()))
+    natural[values[:4]].append(values[4:])
+for (scale,part,idea,h), result in natural.items():
+    assert list(plugin['natural'](62,scale,0,4,5,10,1,idea,h,part))==result
+assert len(natural)==256
+print("Humanized lead / topline match",len(natural))
 for meter in [(4,4),(3,4),(6,8),(5,4)]:
     for ppq in [48,96,480,960]:
         for count in range(1,65):
