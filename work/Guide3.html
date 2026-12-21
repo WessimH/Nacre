@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nacre 3 — Guide du producteur</title>
+<style>
+*{box-sizing:border-box}html{background:#0d0e0e;color:#eef2ec;font:16px/1.58 'Segoe UI',sans-serif;scroll-behavior:smooth;--green:#73ff9d}
+body{margin:auto;max-width:1090px;padding:0 25px 48px}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin:28px 0 42px}header strong{letter-spacing:-.045em;font-size:26px}header span,nav,small,footer,code{font:13px/1.6 Consolas,monospace}header i{color:var(--green);font-style:normal}a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}
+section,footer{border-top:1px solid #404642;margin-top:40px;padding-top:26px}h1,h2{font-family:Arial,sans-serif;letter-spacing:-.05em;line-height:1.04;margin:12px 0 24px}h1{font-size:clamp(34px,6vw,67px)}h2{font-size:clamp(28px,5vw,47px)}
+h3{margin:10px 0 6px;font-size:19px}small{color:var(--green);letter-spacing:.07em}b{color:#f2f7f2}p,li{color:#c3ccc5;margin:6px 0 16px}ol{padding-left:22px}li::marker{font-weight:bold;color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px}img{display:block;width:100%;margin:16px 0 20px;border:1px solid #303833}
+code{overflow-wrap:anywhere;color:#edfff3}aside{background:#19261e;border-left:3px solid var(--green);padding:16px 22px;margin-top:16px}
+footer{color:#92a098}footer a{color:inherit}@media(max-width:680px){.grid{grid-template-columns:1fr;gap:8px}body{padding:0 17px 30px}}
+@media print{html{color:#111;background:white;font-size:10pt}p,li,small,b,code,a,header i{color:#111}header{margin:10px 0}nav,footer{display:none}aside{background:#eee}section{break-before:page;border:0;margin:0;padding:0}img{width:85%;margin:12px auto}h1,h2{font-size:30px}}
+</style></head>
+<body><header><strong>NACRE <i>03</i></strong><nav><a href="#start">Installation</a><a href="#melo">Mélo</a><a href="#drums">Drums</a><a href="#export">Export</a></nav><span>VST3 &nbsp; / &nbsp; WINDOWS x64</span></header>
+<main id="start"><small>00 &nbsp; / &nbsp; PRISE EN MAIN</small>
+<h1>Du premier son au Piano Roll</h1>
+<div class="grid"><div><h3>Installer sur un autre PC</h3>
+<ol><li>Décompresse le pack. Ferme FL Studio, puis lance <b>Nacre-3-x64.msi</b>. Nacre installe le plugin et ses trois kits dans le dossier VST3 commun de Windows.</li>
+<li>Dans FL Studio, ouvre <b>Options → Manage plugins</b>. Active <b>Verify plugins</b> et clique sur <b>Find installed plugins</b>.</li>
+<li>Ajoute Nacre dans le <b>Channel Rack</b>. En cas de mise à jour, sauvegarde tes projets et relance FL Studio pour recharger le plugin.</li></ol></div>
+<div><h3>Choisir un mode</h3>
+<p>Le bouton vert indique le mode actif. <b>Mélo</b> génère une ligne de notes. <b>Drums</b> joue tes samples. Changer de mode arrête la lecture et conserve les réglages de chaque partie.</p>
+<p>Active <b>Son interne</b>, puis <b>Écouter</b>. Les deux flèches à droite répètent la préécoute. Les cartes A, B, C et D permettent de comparer quatre propositions sans changer tes réglages.</p>
+<p>Pour garder les deux parties dans un morceau, exporte chacune sur sa piste ou charge une seconde instance du plugin.</p></div></div>
+<aside><b>Compatibilité des projets</b> &nbsp; Les anciens projets à deux parties démarrent en Mélo. Le rythme reste accessible dans Drums. Pour retrouver les deux parties en même temps, utilise deux instances ou deux exports.</aside>
+<h3>Installer les scripts facultatifs</h3>
+<p>Copie les deux fichiers du dossier <b>Scripts</b> dans le dossier utilisateur de FL, généralement <code>Documents\Image-Line\FL Studio\Settings\Piano roll scripts</code>. Si tes données sont ailleurs, vérifie <b>Options → File settings → User data folder</b>. Ces scripts écrivent les notes directement dans le Piano Roll.</p>
+<p>Pour désinstaller le VST3, cherche <b>Nacre 3</b> dans les applications installées de Windows. Les scripts que tu as copiés se retirent séparément.</p>
+</main>
+<section id="melo"><small>01 &nbsp; / &nbsp; MÉLO</small><h2>Partir d’une note</h2>
+<img src="MELO_IMG" alt="Mode Mélo de Nacre avec clé, octave, gamme, mood, mesures, densité, swing et vélocités">
+<div class="grid"><div><h3>Essai en Ré Hijaz</h3><p>Pose un <b>D5</b> au début du Piano Roll du canal Nacre. Étire la note sur quatre mesures pour que le pattern ne redémarre pas trop tôt. Sélectionne <b>Auto</b>, <b>Arabian / Hijaz</b>, <b>Sombre</b> et <b>4 mesures</b>, puis lance FL.</p>
+<p>Chaque nouvelle note relance la phrase. En mode Auto, sa hauteur devient la tonique. Tu peux aussi fixer la clé manuellement et utiliser <b>Écouter</b>.</p></div>
+<div><h3>Affiner la phrase</h3><p>Le mood agit sur le motif, le rythme et les accents. Densité change le nombre de notes. Swing décale les doubles croches impaires. Les barres sous la grille indiquent les vélocités.</p>
+<p>Les toniques s’affichent en vert. Les 16 gammes utilisent les douze demi-tons égaux, sans quarts de ton. Dans FL, C5 correspond à la note MIDI 60.</p></div></div>
+<aside>Dans le Piano Roll de ton instrument, <b>Tools → Script → Nacre</b> permet aussi de sélectionner une seule note comme départ. Par défaut, le script remplace cette note et conserve les autres.</aside>
+</section>
+<section id="drums"><small>02 &nbsp; / &nbsp; DRUMS</small><h2>Construire un kit</h2>
+<img src="DRUM_IMG" alt="Séquenceur Drums de Nacre, cinq samples Cendre avec volume, hauteur, mute et solo">
+<div class="grid"><div><h3>Charger tes sons</h3><p>Ouvre un kit <b>Nacre</b>, <b>Cendre</b> ou <b>Quartz</b>. Pour remplacer un son, clique sur le fichier sous la piste ou dépose un WAV depuis l’Explorateur. Le triangle joue le sample. Un clic droit sur le fichier rétablit le son initial de Nacre.</p>
+<p>Dépose jusqu’à cinq WAV ensemble. Nacre utilise leurs noms pour reconnaître les pistes. Les fichiers non reconnus occupent les pistes libres à partir de la ligne visée. Vérifie le résultat avant de sauvegarder.</p></div>
+<div><h3>Programmer le rythme</h3><p>Une ligne représente une piste. Les 16 pas forment une mesure répétée sur la durée choisie. Clique ou glisse pour écrire ou effacer. <b>M</b> coupe une piste et <b>S</b> l’isole. Le charleston fermé coupe le charleston ouvert.</p>
+<p>Glisse le chiffre <b>Tune</b> verticalement pour accorder de −12 à +12 demi-tons. <b>Vol</b> règle chaque sample de 0 à 125 %. Un clic droit remet le réglage à sa valeur initiale. La flèche de retour annule les dernières modifications de la grille ou du kit.</p></div></div>
+<aside><b>Sauver kit</b> écrit un fichier .nkit contenant les sons et leurs réglages. Le projet mémorise également les WAV importés. La grille reste dans le projet. Un changement de série ou de style renouvelle les quatre grilles, en gardant le kit.</aside></section>
+<section id="export"><small>03 &nbsp; / &nbsp; EXPORT</small><h2>Reprendre les pistes dans FL</h2>
+<div class="grid"><div><h3>Mélodie en MIDI</h3><p>Glisse le bouton <b>Glisser le MIDI</b> sur le Piano Roll d’un autre instrument. Un clic enregistre un fichier .mid pour l’importer ensuite.</p>
+<h3>Batterie en MIDI</h3><p><b>MIDI</b> exporte le rythme et ses vélocités sur le canal 10. Les pistes suivent les notes 36 (kick), 38 (snare), 39 (clap), 42 (hi-hat) et 46 (open hat). Utilise un instrument qui associe ces notes à tes propres sons.</p>
+<p>Si tu utilises un sample par canal, fais un <b>clic droit sur le nom de la piste</b> pour l’exporter seule en C5 et importe ce MIDI dans son Piano Roll.</p>
+<h3>Drums dans la Playlist</h3><p>Glisse <b>WAV</b> dans la Playlist pour conserver les timbres, accords, niveaux, mutes et solos. Un clic enregistre la boucle au tempo du projet en 24 bits stéréo, 48 kHz, jusqu’à trois minutes.</p></div>
+<div><h3>Écrire directement dans le Piano Roll</h3><p>Sur un canal vide, choisis <b>Tools → Script → Nacre Drums</b>. Sélectionne le kit complet ou une piste seule. Pour imposer le départ et la hauteur d’une piste, sélectionne une seule note. Le script la remplace.</p>
+<p>Les scripts reproduisent les motifs générés. Pour transférer les cases que tu as retouchées dans le VST3, utilise son export MIDI.</p>
+<h3>Formats et dépannage</h3><p>Samples WAV mono ou stéréo, PCM 8, 16, 24 ou 32 bits et flottant 32 bits. Fréquence de 8 à 192 kHz, durée maximale de 12 secondes et taille maximale de 16 Mo par fichier.</p>
+<p>Si le glisser-déposer est intercepté par FL, utilise le clic pour ouvrir la boîte de fichiers. Si la préécoute reste silencieuse, vérifie <b>Son interne</b> et le canal, puis lance le transport FL. En <b>MIDI seul</b>, le canal 1 porte la mélodie et le canal 10 les drums selon le mode sélectionné.</p></div></div></section>
+<footer><span>NACRE 3.0.0 &nbsp; / &nbsp; GUIDE FR</span><a href="https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/basics_externalplugins.htm">Installation dans FL</a><a href="https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/pianoroll_scripting_api.htm">Scripts Piano Roll</a><a href="#start">Retour en haut ↑</a></footer>
+</body></html>

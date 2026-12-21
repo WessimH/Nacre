@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.pyscript -text
+*.png binary
+*.nkit binary
+*.bmp binary
+*.zip binary
+*.wav binary

@@ -1,0 +1,30 @@
+101 RCDATA "portrait.png"
+102 RCDATA "Cendre.nkit"
+103 RCDATA "Quartz.nkit"
+
+1 VERSIONINFO
+ FILEVERSION 3,0,0,0
+ PRODUCTVERSION 3,0,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0
+ FILEOS 0x40004L
+ FILETYPE 0x2L
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "CompanyName", "Nacre Audio"
+   VALUE "FileDescription", "Nacre - Melody Engine / Drum Sampler"
+   VALUE "FileVersion", "3.0.0.0"
+   VALUE "InternalName", "Nacre"
+   VALUE "OriginalFilename", "Nacre.vst3"
+   VALUE "ProductName", "Nacre"
+   VALUE "ProductVersion", "3.0.0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x409, 1200
+ END
+END

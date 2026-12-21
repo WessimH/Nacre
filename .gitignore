@@ -1,0 +1,10 @@
+/outputs/
+/work/*
+!/work/src/
+!/work/package*.py
+!/work/Guide*.html
+!/work/Guide*.txt
+!/work/*.ps1
+__pycache__/
+*.pyc
+.vs/

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="91BFF0D0-0837-4257-A31A-AB4C8A614DFB" Name="Nacre 3" Language="1036" Codepage="1252" Version="3.0.0" Manufacturer="Nacre Audio" UpgradeCode="7C6840B2-4F39-4E9B-9B9B-99AA64FC84A3">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" SummaryCodepage="1252" />
+    <MajorUpgrade DowngradeErrorMessage="Une version plus récente de Nacre est déjà installée." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Condition Message="Nacre nécessite Windows 64 bits.">Installed OR VersionNT64</Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="CommonFiles64Folder">
+        <Directory Id="VSTDIR" Name="VST3">
+          <Directory Id="BUNDLE" Name="Nacre.vst3">
+            <Directory Id="CONTENTS" Name="Contents">
+              <Directory Id="X64" Name="x86_64-win">
+                <Component Id="Plugin" Guid="31181B34-0EF4-4BDB-A471-7B9018F582C2" Win64="yes">
+                  <File Id="NacreModule" Source="build\VST3\Release\Nacre.vst3\Contents\x86_64-win\Nacre.vst3" KeyPath="yes" />
+                </Component>
+              </Directory>
+              <Directory Id="RES" Name="Resources">
+                <Component Id="Info" Guid="42B755C9-49D7-46AB-8AEE-CC3FDF0ED2BC" Win64="yes">
+                  <RemoveFile Id="RefreshNacreMetadata" Name="moduleinfo.json" On="install" />
+                  <File Id="ModuleInfo" Source="build\VST3\Release\Nacre.vst3\Contents\Resources\moduleinfo.json" KeyPath="yes" />
+                </Component>
+                <Component Id="License" Guid="39386D3B-F288-44B6-9E2B-F1F8DC1216CA" Win64="yes">
+                  <File Id="SdkLicense" Source="src\Steinberg-LICENSE.txt" KeyPath="yes" />
+                </Component>
+              </Directory>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Title="Nacre" Level="1" Display="hidden">
+      <ComponentRef Id="Plugin" /><ComponentRef Id="Info" /><ComponentRef Id="License" />
+    </Feature>
+    <Binary Id="Portrait" SourceFile="panel.bmp" />
+    <UI>
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="ProgressDlg" />
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9"/>
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12"/>
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes"/>
+      <TextStyle Id="NacreText" FaceName="Segoe UI" Size="9"/>
+      <TextStyle Id="NacreTitle" FaceName="Segoe UI" Size="17" Bold="yes"/>
+      <Property Id="DefaultUIFont" Value="NacreText" />
+      <Dialog Id="NacreWelcome" Width="389" Height="212" Title="Nacre 3   /   Installation">
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="165" Height="212" Text="Portrait" TabSkip="yes" />
+        <Control Id="Title" Type="Text" X="183" Y="20" Width="191" Height="29" Transparent="yes" Text="{\NacreTitle}Nacre 3" />
+        <Control Id="Body" Type="Text" X="184" Y="58" Width="188" Height="52" Text="Installation du plugin VST3 64 bits et des trois kits intégrés dans le dossier commun des plugins Windows." />
+        <Control Id="Info" Type="Text" X="184" Y="116" Width="188" Height="44" Text="Fermez FL Studio avant de continuer. Les scripts Piano Roll facultatifs sont fournis séparément dans le pack." />
+        <Control Id="Install" Type="PushButton" X="184" Y="170" Width="97" Height="24" Default="yes" Text="Installer" ElevationShield="yes">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="289" Y="170" Width="79" Height="24" Cancel="yes" Text="Annuler">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+      </Dialog>
+      <Dialog Id="NacreFinish" Width="389" Height="212" Title="Nacre 3   /   Installation">
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="165" Height="212" Text="Portrait" TabSkip="yes" />
+        <Control Id="Title" Type="Text" X="183" Y="23" Width="195" Height="34" Text="{\NacreTitle}Nacre est prêt" />
+        <Control Id="Body" Type="Text" X="184" Y="73" Width="186" Height="44" Text="Ouvrez FL Studio et lancez la recherche de plugins dans Options &gt; Manage plugins &gt; Find installed plugins." />
+        <Control Id="Info" Type="Text" X="184" Y="123" Width="187" Height="38" Text="Ajoutez Nacre au Channel Rack puis choisissez Mélo ou Drums." />
+        <Control Id="Finish" Type="PushButton" X="276" Y="170" Width="92" Height="24" Default="yes" Cancel="yes" Text="Terminer">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="NacreWelcome" After="CostFinalize">NOT Installed AND UILevel = 5</Show>
+        <Show Dialog="NacreFinish" OnExit="success">NOT REMOVE AND UILevel = 5</Show>
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="NacreFinish" OnExit="success">UILevel = 5</Show>
+      </AdminUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Product>
+</Wix>

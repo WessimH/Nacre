@@ -1,0 +1,37 @@
+NACRE 3.0.0   /   WINDOWS x64
+
+INSTALLATION
+Décompresse le pack. Si Nacre 3 est déjà installé, il suffit de redémarrer
+FL après avoir sauvegardé ton projet. Pour un autre PC, ferme FL et lance
+Nacre-3-x64.msi. Ouvre Options > Manage plugins, active Verify plugins
+et lance Find installed plugins. Ajoute Nacre dans le Channel Rack.
+Les scripts facultatifs sont fournis séparément. Consulte Guide-Nacre.html.
+
+MÉLO
+Pose une note dans le Piano Roll de Nacre. Étire-la sur les mesures
+voulues pour que le pattern ne boucle pas trop tôt. Choisis Auto ou une
+clé fixe, une gamme, un mood et la durée. Compare A, B, C et D.
+Glisse le MIDI vers un autre instrument ou clique pour l’enregistrer.
+
+DRUMS
+Ouvrir kit propose trois kits intégrés et tes propres fichiers .nkit.
+Clique sur le nom du fichier sous une piste ou dépose un WAV depuis
+l’Explorateur. Le triangle joue le son. M coupe la piste, S l’isole.
+Glisse Tune verticalement et Vol horizontalement. Un clic droit rétablit
+le réglage ou le sample interne. La grille de 16 pas se répète sur la
+durée choisie. Les samples importés sont inclus dans le projet.
+WAV exporte le son complet. MIDI exporte les notes. Un clic droit sur
+le nom d’une piste exporte son rythme sur C5 pour un sample individuel.
+
+Un seul mode joue à la fois. Changer de mode coupe la lecture et conserve
+les réglages de chacun. Pour utiliser les deux parties dans le même projet,
+utilise deux instances ou exporte les parties sur deux pistes distinctes.
+Les anciens projets avec les deux parties actives démarrent en mode Mélo.
+
+FICHIERS
+Guide-Nacre.html       Guide illustré hors ligne
+Kits                   Cendre, Quartz et les sons individuels
+Exemples               Boucles stéréo et MIDI des deux modes
+Scripts                Outils facultatifs pour le Piano Roll
+
+Le plugin et le MSI de cette version ne sont pas signés numériquement.

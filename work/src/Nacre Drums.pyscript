@@ -1,0 +1,102 @@
+# Nacre 2 / editable 16-step percussion for FL Studio
+import flpianoroll as flp
+
+LANES = ['Kick', 'Snare', 'Clap', 'Hi-hat', 'Open hat']
+PITCH = [36,38,39,42,46]
+# Four grooves per style. Hex digits represent steps, starting at zero.
+STYLES = [
+    ('Trap', [
+        ('036ab','8','8','024678acdf','e'),
+        ('07ad','8f','8','02456acdef','3'),
+        ('035be','8','8','0234678abcde','9'),
+        ('02aef','78','8','02468acdef','b')]),
+    ('Drill', [
+        ('03ae','4a','4','0369cdef','7'),
+        ('06bd','4b','4b','03569cf','e'),
+        ('05af','48','8','036789cdf','a'),
+        ('038be','4b','b','01369cef','a')]),
+    ('Boom bap', [
+        ('027a','4c','c','02468ace','f'),
+        ('0368b','4ce','4','02468ade','f'),
+        ('058af','47c','c','02468ace','b'),
+        ('02b','4c','4c','024568acde','7')]),
+    ('House', [
+        ('048c','4c','4c','13579bdf','26ae'),
+        ('048c','4cf','4c','014589cd','26ae'),
+        ('048c','49c','4c','035789bd','26ae'),
+        ('048c','47c','4c','1459bcdf','26ae')]),
+    ('Afro', [
+        ('036a','6c','3b','02469bde','f'),
+        ('058b','3b','6e','02468ace','9'),
+        ('03a','36b','6e','0368acd','f'),
+        ('047b','6d','3b','024689ce','f')]),
+    ('Reggaeton', [
+        ('048c','36be','3b','02468ace','f'),
+        ('048cd','36be','6e','02479bce','5'),
+        ('0478c','36be','3be','024689cd','f'),
+        ('048ca','36bef','3b','02568ace','9')])
+]
+
+
+def pattern(style, bank, idea):
+    lanes = STYLES[style][1][(bank - 1 + idea) % 4]
+    masks = [sum(1 << int(x,16) for x in hits) for hits in lanes]
+    if bank > 1:
+        masks[3] ^= 1 << (1 + 2 * ((bank * 5 + idea) % 8))
+        masks[3] &= ~masks[4]
+        if bank % 3 == 0:
+            masks[1] ^= 1 << (7 if idea % 2 else 15)
+    return masks
+
+
+def velocity(lane, step, bar, bank, idea):
+    base = [113,103,87,74,81][lane]
+    accent = (5 if step % 4 == 0 else (-15 if step % 2 else -3)) if lane == 3 else 0
+    return base + accent + (bar * 7 + step * 5 + lane * 3 + bank + idea) % 9 - 4
+
+
+def createDialog():
+    form = flp.ScriptDialog('Nacre Drums', 'Sur un canal vide, choisis le kit complet ou une piste pour ton sample.\r\nUne note sélectionnée indique le départ. Les autres sont conservées.')
+    form.addInputCombo('Style', [s[0] for s in STYLES], 0)
+    form.addInputCombo('Piste', ['Kit complet (GM)'] + LANES, 0)
+    form.addInputKnobInt('Mesures', 4, 1, 64)
+    form.addInputCombo('Proposition', ['A','B','C','D'], 0)
+    form.addInputKnobInt('Série', 1, 1, 9999)
+    form.addInputKnobInt('Swing', 2, 0, 10)
+    return form
+
+
+def apply(form):
+    def val(k):
+        return int(form.getInputValue(k))
+    notes = [(i,flp.score.getNote(i)) for i in range(flp.score.noteCount)]
+    selected = [(i,n) for i,n in notes if n.selected]
+    if notes and len(selected)!=1:
+        form.setText('Utilise un canal vide ou sélectionne une seule note de départ à remplacer.')
+        return
+    origin, pitch, color = 0, 60, 0
+    if selected:
+        _, ref = selected[0]
+        origin, pitch, color = ref.time, ref.number, ref.color
+    bank, idea = val('Série'), val('Proposition')
+    masks = pattern(val('Style'), bank, idea)
+    lane = val('Piste') - 1
+    factor = flp.score.PPQ * 4 * flp.score.tsnum / (384 * max(1,flp.score.tsden))
+    result = []
+    for bar in range(val('Mesures')):
+        for step in range(16):
+            t = 384 * bar + 24 * step + (step % 2) * val('Swing')
+            for j in range(5):
+                if (lane < 0 or lane == j) and masks[j] & (1 << step):
+                    note = flp.Note()
+                    note.number = PITCH[j] if lane < 0 else pitch
+                    note.color = color
+                    note.time = origin + round(t * factor)
+                    note.length = max(1, round((t+12)*factor)-round(t*factor))
+                    note.velocity = velocity(j,step,bar,bank,idea)/127.0
+                    note.selected = True
+                    result.append(note)
+    if selected and result:
+        flp.score.deleteNote(selected[0][0])
+    for n in result:
+        flp.score.addNote(n)

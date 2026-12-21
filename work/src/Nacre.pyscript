@@ -1,0 +1,171 @@
+# Nacre 1.0 | FL Studio Piano roll script
+# One seed, same result in the VST and the piano roll. Times in 96 PPQ.
+import flpianoroll as flp
+
+KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+SCALES = [
+    ('Arabian / Hijaz',       [0,1,4,5,7,8,10]),
+    ('Hijaz Kar',             [0,1,4,5,7,8,11]),
+    ('Kurd / Phrygien',       [0,1,3,5,7,8,10]),
+    ('Mineure naturelle',     [0,2,3,5,7,8,10]),
+    ('Mineure harmonique',    [0,2,3,5,7,8,11]),
+    ('Mineure mélodique',     [0,2,3,5,7,9,11]),
+    ('Majeure',               [0,2,4,5,7,9,11]),
+    ('Dorien',                [0,2,3,5,7,9,10]),
+    ('Lydien',                [0,2,4,6,7,9,11]),
+    ('Mixolydien',            [0,2,4,5,7,9,10]),
+    ('Penta mineure',         [0,3,5,7,10]),
+    ('Penta majeure',         [0,2,4,7,9]),
+    ('Blues mineure',         [0,3,5,6,7,10]),
+    ('Hongroise mineure',     [0,2,3,6,7,8,11]),
+    ('Hirajoshi',             [0,2,3,7,8]),
+    ('Persane',               [0,1,4,5,6,8,11])
+]
+# Label, preferred attacks in a bar, recurring scale degrees, activity, gate, accent.
+MOODS = [
+    ('Sombre', ['0386ae4b2d91','068bc32e49f5','04a78ed23b61','03a6c58e2f49'],
+     [0,1,0,4,3,2,1,0,2,1,0,-1], 6, 69, 92),
+    ('Mélancolique', ['048ac62e93db','068ce4a17b3f','08acd627e93b','04b68ce2a759'],
+     [4,3,2,1,2,0,-1,0,2,3,2,1], 6, 91, 83),
+    ('Rêveur', ['08c6ae429b3d','06ac48b2e579','048ec2a593db','08b3e6c2a459'],
+     [0,4,7,6,4,2,3,5,4,7,6,4], 5, 96, 79),
+    ('Solaire', ['048ce26a3d97','0368be4c2a5f','028ac4653b7d','046ac38e9b7f'],
+     [0,2,4,5,4,2,3,4,7,5,4,2], 7, 80, 95),
+    ('Tension', ['0368acfe427b','024679acef3d','078ce3b6a241','048b3e7cf625'],
+     [0,0,1,0,4,4,3,1,2,1,-1,0], 9, 54, 100),
+    ('Chill', ['03a6d8e42b5f','06b3e48a2179','038bc6e42a7f','059e28bc36a7'],
+     [2,4,3,2,0,1,2,4,2,1,0,-1], 6, 74, 84)
+]
+
+class RandomSequence:
+    def __init__(self, value):
+        self.x = value & 0xffffffff
+
+    def draw(self, n):
+        self.x = (self.x * 1664525 + 1013904223) & 0xffffffff
+        return (self.x >> 8) % n
+
+
+def melody(root, scale, mood, bars, density, swing, bank, idea):
+    intervals = SCALES[scale][1]
+    size = len(intervals)
+    _, patterns, motif, count, gate, accent = MOODS[mood]
+    seed = bank * 2654435761 + idea * 2233781 + mood * 98407
+    theme = RandomSequence(seed)
+    pattern = (RandomSequence(seed - idea * 2233781).draw(4) + idea) % 4
+    start = theme.draw(6)
+    lift = theme.draw(3)
+    turns = [theme.draw(5) - 2 for _ in range(12)]
+    for bar in range(bars):
+        part = bar % 4
+        ending = bar == bars - 1
+        response = part % 2
+        rng = RandomSequence(seed + (part % 2) * 71491 + (bar // 4) * 631)
+        phrase = (pattern + response * (1 + rng.draw(3))) % 4
+        steps = patterns[phrase]
+        hits = max(4 if bars == 1 else 3, min(12, count + (density - 3) * 2 + rng.draw(3) - 1 - int(ending and bars > 1)))
+        slots = sorted(int(c, 16) for c in steps[:hits])
+        times = [slot * 24 + (slot % 2) * swing for slot in slots] + [384]
+        prev, earlier = 0, None
+        for i, slot in enumerate(slots):
+            idx = (i + start + 3 * response) % 12
+            degree = motif[idx] + (turns[idx] if slot % 4 else 0)
+            if part == 2 and i >= hits // 2:
+                degree += 1 + lift
+            if (bar // 4) % 2 and i < hits // 2:
+                degree += 2
+            if i == 0:
+                degree = [0, 2 + lift, 0, 4][part]
+            elif i == 1 and scale in (0, 1, 15) and part == 0:
+                degree = 1 if idea % 2 == 0 and hits > 4 else 2
+            elif i == 2 and scale in (0, 1, 15) and part == 0:
+                degree = 2 if idea % 2 == 0 and hits > 4 else 1
+            if i > 0 and abs(degree - prev) > 4:
+                degree = prev + (3 if degree > prev else -3)
+            if ending or part == 3:
+                if i == hits - 2 and (hits > 4 or bars > 1):
+                    degree = 1 if prev >= 0 else -1
+                if i == hits - 1:
+                    degree = 0
+            elif i == hits - 1 and response:
+                degree = 2 + lift
+            if i >= 2 and degree == prev == earlier and i < hits - 1:
+                degree += 1 if degree < 4 else -1
+            if i and i < hits - 1 and abs(degree - prev) == 4 and mood != 2:
+                degree = prev + (2 if degree > prev else -2)
+            earlier, prev = prev, degree
+            pitch = root + 12 * (degree // size) + intervals[degree % size]
+            while pitch > 127:
+                pitch -= 12
+            while pitch < 0:
+                pitch += 12
+            strength = 11 if slot % 4 == 0 else (3 if slot % 2 == 0 else -6)
+            vel = accent + strength + rng.draw(13) - 6
+            duration = (times[i+1] - times[i]) * (gate + rng.draw(9) - 4) // 100
+            if ending and i == hits - 1:
+                duration = 384 - times[i]
+            yield (bar * 384 + times[i], duration, pitch, vel)
+
+
+def anchor():
+    notes = [(i, flp.score.getNote(i)) for i in range(flp.score.noteCount)]
+    selected = [pair for pair in notes if pair[1].selected]
+    if len(selected) == 1:
+        return selected[0]
+    if len(notes) == 1:
+        return notes[0]
+    return None, None
+
+
+def createDialog():
+    index, note = anchor()
+    detail = ('Départ sur ' + KEYS[note.number % 12] + str(note.number // 12) +
+              '. Seule cette note sera remplacée.') if note is not None else (
+              'Pose ou sélectionne une seule note pour le mode Auto.' if flp.score.noteCount else
+              'Piano Roll vide. Choisis une clé ou utilise C5 par défaut.')
+    form = flp.ScriptDialog('Nacre', detail + '\r\nChange la proposition pour comparer A, B, C et D. Une autre série donne quatre nouvelles idées.')
+    form.addInputCombo('Clé', ['Auto (note)'] + KEYS, 0)
+    form.addInputCombo('Gamme', [s[0] for s in SCALES], 0)
+    form.addInputCombo('Mood', [m[0] for m in MOODS], 0)
+    form.addInputKnobInt('Mesures', 4, 1, 64)
+    form.addInputCombo('Proposition', ['A', 'B', 'C', 'D'], 0)
+    form.addInputKnobInt('Série', 1, 1, 9999)
+    form.addInputKnobInt('Densité', 3, 1, 5)
+    form.addInputKnobInt('Swing', 2, 0, 10)
+    form.addInputKnobInt('Octaves +/-', 0, -3, 3)
+    form.addInputCheckbox('Garder la note de départ', False)
+    return form
+
+
+def apply(form):
+    def get(label):
+        return int(form.getInputValue(label))
+    index, ref = anchor()
+    if ref is None and flp.score.noteCount:
+        form.setText('Pour protéger tes notes, sélectionne une seule note avant de lancer Nacre.')
+        return
+    root, origin, color = (ref.number, ref.time, ref.color) if ref is not None else (60, 0, 0)
+    if get('Clé'):
+        root = root // 12 * 12 + get('Clé') - 1
+    root += get('Octaves +/-') * 12
+    while root > 127:
+        root -= 12
+    while root < 0:
+        root += 12
+    ppq = flp.score.PPQ
+    factor = ppq * flp.score.tsnum * 4 / (max(1, flp.score.tsden) * 384)
+    result = []
+    for t, d, p, v in melody(root, get('Gamme'), get('Mood'), get('Mesures'),
+                             get('Densité'), get('Swing'), get('Série'), get('Proposition')):
+        note = flp.Note()
+        note.number = p
+        note.time = origin + round(t * factor)
+        note.length = max(1, round((t + d) * factor) - round(t * factor))
+        note.velocity = v / 127.0
+        note.color = color
+        note.selected = True
+        result.append(note)
+    if index is not None and not get('Garder la note de départ'):
+        flp.score.deleteNote(index)
+    for note in result:
+        flp.score.addNote(note)
