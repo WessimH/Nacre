@@ -228,11 +228,10 @@ private:
         }
         sounding=0;
     }
-    void stepOn(ProcessData& d,int offset,Config c,Grid grid,const Kit& sounds){
-        int k=step%16;
-        offTick=hitTime(step,c)+12;
-        for(int j=0;j<5;++j)if(!sounds.muted(c,j) && (grid[j]>>k&1)){
-            int v=velocity(j,k,step/16,c);
+    void stepOn(ProcessData& d,int offset,Config c,Stroke stroke,const Kit& sounds){
+        offTick=stroke.time+stroke.length;
+        for(int j=0;j<5;++j)if(!sounds.muted(c,j) && (stroke.mask>>j&1)){
+            int v=stroke.strength(j,c);
             player.fire(j,v);
             if(d.outputEvents){
                 Event e{};e.type=Event::kNoteOnEvent;e.sampleOffset=offset;
@@ -348,6 +347,7 @@ public:
         next();
         AudioBusBuffers* audio=d.numOutputs>0?d.outputs:nullptr;
         bool silent=true;
+        int scheduled=-1;Stroke stroke{};
         for(int i=0;i<d.numSamples;++i){
             while(event.sampleOffset<=i) {
                 // A trigger launches a complete phrase. Its note-off does not shorten it.
@@ -365,9 +365,9 @@ public:
                     ++cursor;
                 }
                 if(sounding && tick+.0000001>=offTick)drumOff(d,i);
-                if(step<c.bars*16 && tick+.0000001>=hitTime(step,c)){
-                    if(c.drums)stepOn(d,i,c,grid,*sounds);
-                    ++step;
+                if(c.drums && step<c.bars*16*subdivisions(c)){
+                    if(scheduled!=step){scheduled=step;stroke=strokeAt(step,c,grid);}
+                    if(tick+.0000001>=stroke.time){stepOn(d,i,c,stroke,*sounds);++step;}
                 }
                 tick+=advance;
                 if(tick+.0000001>=seq.ticks){

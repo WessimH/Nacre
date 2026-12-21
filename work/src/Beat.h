@@ -22,6 +22,40 @@ inline int velocity(int lane,int step,int bar,Config c){
     return base[lane]+accent+(bar*7+step*5+lane*3+c.bank+c.idea)%9-4;
 }
 inline int hitTime(int k,Config c){return k*24+(k%2)*c.swing;}
+struct Stroke {
+    int time,length,mask,step;
+    bool roll;
+    int strength(int lane,Config c)const{
+        int v=velocity(lane,step%16,step/16,c);
+        int feel=((step*29+lane*11+c.bank)%7-3)*c.human/2;
+        return std::clamp(v+feel+(roll?-17+(step%4)*4:0),25,126);
+    }
+};
+inline int subdivisions(Config c){return c.fills?2:1;}
+inline int startAt(int step,Config c){
+    int lean=step%4?((step*13+c.bank*7+c.idea)%7-3)*c.human/5:0;
+    return hitTime(step,c)+lean;
+}
+inline Stroke strokeAt(int index,Config c,Grid grid){
+    int step=index/subdivisions(c),bar=step/16,k=step%16;
+    int t=startAt(step,c),next=startAt(step+1,c),mid=(t+next)/2;
+    bool second=c.fills&&index%2;
+    bool last=bar+1==c.bars || !((bar+1)%4);
+    int mask=0;
+    if(!second)for(int j=0;j<5;j++)mask|=((grid[j]>>k)&1)<<j;
+    if(c.fills && last && k>=12){
+        // Half-time snare fill or accelerating hat roll at the end of a phrase.
+        if(c.fills&1){
+            if((!second && k>=13) || (second && k==15))mask|=2;
+            if(k==15)mask&=~1;
+        }
+        if((c.fills&2) && (k>=14 || !second || (c.style==1 && k==13))){
+            mask|=8;mask&=~16;
+        }
+    }
+    int length=c.fills?std::max(1,std::min(9,(second?next-mid:mid-t)-1)):std::min(12,next-t-1);
+    return {second?mid:t,length,mask,step,second};
+}
 inline Bytes drumMidi(Config c,Grid grid,Meter meter,int lane=-1){
     Bytes out={'M','T','h','d',0,0,0,6,0,0,0,1,3,192,'M','T','r','k',0,0,0,0};
     int power=0;
@@ -35,11 +69,14 @@ inline Bytes drumMidi(Config c,Grid grid,Meter meter,int lane=-1){
         for(;bits>0;bits-=7) out.push_back(128|((n>>bits)&127));
         out.push_back(n&127);
     };
-    for(int k=0;k<c.bars*16;++k)for(int off=0;off<2;++off) for(int j=0;j<5;++j){
-        if((lane>=0?j!=lane:bool(c.mutes>>j&1)) || !(grid[j]>>(k%16)&1))continue;
-        delta(hitTime(k,c)+off*12);
-        out.insert(out.end(),{uint8_t((off?128:144)+(lane<0?9:0)),uint8_t(lane<0?pitches[j]:60),
-            uint8_t(off?0:velocity(j,k%16,k/16,c))});
+    for(int k=0;k<c.bars*16*subdivisions(c);++k){
+        auto stroke=strokeAt(k,c,grid);
+        for(int off=0;off<2;++off) for(int j=0;j<5;++j){
+            if((lane>=0?j!=lane:bool(c.mutes>>j&1)) || !(stroke.mask>>j&1))continue;
+            delta(stroke.time+off*stroke.length);
+            out.insert(out.end(),{uint8_t((off?128:144)+(lane<0?9:0)),uint8_t(lane<0?pitches[j]:60),
+                uint8_t(off?0:stroke.strength(j,c))});
+        }
     }
     delta(c.bars*384);out.insert(out.end(),{255,47,0});
     uint32_t n=uint32_t(out.size()-22);

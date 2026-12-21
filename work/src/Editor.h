@@ -91,23 +91,43 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
         if(!read().sound){notify(L"Active Son interne pour préécouter les samples.");return;}
         owner->audition=j+1;flash=j;flashUntil=GetTickCount64()+170;redraw();
     }
-    static int guess(wstring name){
-        for(auto& c:name)if(c>=L'A' && c<=L'Z')c+=32;
-        auto has=[&](const wchar_t* t){return name.find(t)!=wstring::npos;};
-        if(has(L"kick")||has(L"grosse caisse")||has(L"bd_"))return 0;
-        if(has(L"snare")||has(L"rim")||has(L"sd_"))return 1;
-        if(has(L"clap"))return 2;
-        if(has(L"open")||has(L"oh_")||has(L"_oh"))return 4;
-        if(has(L"hat")||has(L"hh_")||has(L"charley"))return 3;
-        return -1;
+    void folderAction(int id,const std::filesystem::path& dir){
+        auto c=read();auto k=std::make_shared<Kit>(*owner->kit.snapshot());
+        if(id==Match){
+            int n=matchFolder(dir,*k,uint32_t(GetTickCount64()));
+            if(!n){notify(L"Aucun one-shot WAV reconnu. Les noms Kick, Snare, Clap, Hi-hat et Open hat sont acceptés.");return;}
+            remember();owner->newKit(k);
+            notify((to_wstring(n)+L" / 5 samples chargés. Les autres pistes sont conservées.").c_str());
+        }else{
+            auto out=stems(dir,c,beat(c,owner->edits(c.idea)),*k,Meter::decode(owner->meter),owner->tempo/10.);
+            if(out.empty())notify(L"Export incomplet. Vérifie le dossier et la durée de la boucle (3 min max).");
+            else notify((L"5 WAV + 5 MIDI (C5)   /   "+out.filename().wstring()).c_str());
+        }
+    }
+    void chooseFolder(int id){
+        IFileOpenDialog* dialog=nullptr;
+        if(FAILED(CoCreateInstance(CLSID_FileOpenDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&dialog)))){
+            notify(L"Sélecteur de dossier indisponible.");return;
+        }
+        dialog->SetOptions(FOS_PICKFOLDERS|FOS_FORCEFILESYSTEM|FOS_NOCHANGEDIR|FOS_PATHMUSTEXIST);
+        dialog->SetTitle(id==Match?L"Nacre   /   Chercher des samples WAV":L"Nacre   /   Exporter 5 WAV et 5 MIDI");
+        IShellItem* item=nullptr;PWSTR path=nullptr;
+        if(SUCCEEDED(dialog->Show(hwnd)) && SUCCEEDED(dialog->GetResult(&item))){
+            item->GetDisplayName(SIGDN_FILESYSPATH,&path);item->Release();
+        }
+        dialog->Release();
+        if(path){wstring dir(path);CoTaskMemFree(path);folderAction(id,dir);}
     }
     bool importFiles(const std::vector<wstring>& paths,int j){
+        if(read().drums && paths.size()==1 && std::filesystem::is_directory(paths[0])){
+            folderAction(Match,paths[0]);return true;
+        }
         if(!read().drums || paths.empty() || j<0 || j>=5)return false;
         if(paths.size()>5){notify(L"Dépose cinq WAV maximum à la fois.");return false;}
         auto kit=std::make_shared<Kit>(*owner->kit.snapshot());
         std::array<int,5> jobs{-1,-1,-1,-1,-1};bool used[5]{};
         if(paths.size()>1)for(size_t i=0;i<paths.size();++i){
-            int k=guess(std::filesystem::path(paths[i]).filename().wstring());
+            int k=classify(std::filesystem::path(paths[i]).filename().wstring());
             if(k>=0 && !used[k]){jobs[i]=k;used[k]=true;}
         }
         for(size_t i=0;i<paths.size();++i){
@@ -227,6 +247,10 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             case Sound:return L"En mode MIDI seul, envoie les notes à un autre instrument avec les ports MIDI de FL.";
             case Drag:return L"Glisse la mélodie sur un instrument ou clique pour enregistrer son MIDI.";
             case DragBeat:return L"Glisse les drums vers un kit ou clique pour enregistrer les pistes actives en MIDI.";
+            case Match:return L"Crée un kit à partir des noms de WAV et sous-dossiers. Clique de nouveau pour une autre sélection.";
+            case Stems:return L"Exporte les 5 pistes en WAV et MIDI C5, y compris les pistes coupées, dans un nouveau dossier.";
+            case Fills:return L"Ajoute un fill ou un roulement sur chaque quatrième mesure et la dernière.";
+            case DrumFeel:return L"Humanize modifie légèrement le placement des frappes et leur intensité.";
             case Style:return L"Changer de style remplace les grilles de drums de la série.";
             case MelOn:return L"Mode Mélo. Le kit et les rythmes sont conservés.";
             case BeatOn:return L"Mode Drums. La mélodie et ses réglages sont conservés.";
@@ -294,6 +318,9 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
                 if(int r=c.root+(id==Higher?12:-12);r>=0 && r<=127){ c.root=r;c.follow=0; }
                 break;
             case Shorter: case Longer:c.bars=std::clamp(c.bars+(id==Longer?1:-1),1,64);break;
+            case Match:case Stems:chooseFolder(id);return;
+            case Fills:c.fills=selected;break;
+            case DrumFeel:c.human=selected;break;
             case Style:c.style=selected;break;
             case MelOn:case BeatOn:
                 owner->switchMode(id==BeatOn);hover=0;flash=-1;info.clear();redraw();return;

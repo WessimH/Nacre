@@ -63,6 +63,8 @@ def createDialog():
     form.addInputCombo('Proposition', ['A','B','C','D'], 0)
     form.addInputKnobInt('Série', 1, 1, 9999)
     form.addInputKnobInt('Swing', 2, 0, 10)
+    form.addInputCombo('Fills', ['Off','Snare','Roll hats','Fill + Roll'], 0)
+    form.addInputKnobInt('Humanize', 0, 0, 5)
     return form
 
 
@@ -83,19 +85,37 @@ def apply(form):
     lane = val('Piste') - 1
     factor = flp.score.PPQ * 4 * flp.score.tsnum / (384 * max(1,flp.score.tsden))
     result = []
+    h,fills=val('Humanize'),val('Fills')
+    def start(k):
+        lean=int(((k*13+bank*7+idea)%7-3)*h/5) if k%4 else 0
+        return k*24+k%2*val('Swing')+lean
     for bar in range(val('Mesures')):
         for step in range(16):
-            t = 384 * bar + 24 * step + (step % 2) * val('Swing')
-            for j in range(5):
-                if (lane < 0 or lane == j) and masks[j] & (1 << step):
-                    note = flp.Note()
-                    note.number = PITCH[j] if lane < 0 else pitch
-                    note.color = color
-                    note.time = origin + round(t * factor)
-                    note.length = max(1, round((t+12)*factor)-round(t*factor))
-                    note.velocity = velocity(j,step,bar,bank,idea)/127.0
-                    note.selected = True
-                    result.append(note)
+            k=bar*16+step
+            t0,t1=start(k),start(k+1)
+            mid=(t0+t1)//2
+            for second in range(2 if fills else 1):
+                t=mid if second else t0
+                length=min(9,(t1 if second else mid)-t-1) if fills else min(12,t1-t-1)
+                mask=0 if second else sum(((m>>step)&1)<<i for i,m in enumerate(masks))
+                if fills and step>=12 and (bar+1==val('Mesures') or bar%4==3):
+                    if fills&1:
+                        if (not second and step>=13) or (second and step==15): mask|=2
+                        if step==15: mask&=~1
+                    if fills&2 and (step>=14 or not second or (val('Style')==1 and step==13)):
+                        mask=(mask|8)&~16
+                for j in range(5):
+                    if (lane<0 or j==lane) and mask>>j&1:
+                        note=flp.Note()
+                        note.number=PITCH[j] if lane<0 else pitch
+                        note.color=color
+                        note.time=origin+round(t*factor)
+                        note.length=max(1,round((t+length)*factor)-round(t*factor))
+                        feel=int(((k*29+j*11+bank)%7-3)*h/2)
+                        v=velocity(j,step,bar,bank,idea)+feel+(-17+(k%4)*4 if second else 0)
+                        note.velocity=max(25,min(126,v))/127.0
+                        note.selected=True
+                        result.append(note)
     if selected and result:
         flp.score.deleteNote(selected[0][0])
     for n in result:
