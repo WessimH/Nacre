@@ -1,5 +1,6 @@
 #pragma once
 #include "Canvas.h"
+#include "Transfer.h"
 #include <shlwapi.h>
 #include <memory>
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
@@ -161,6 +162,24 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
         if(index>=0){remember();recall(h);}
         owner->setDirty(true);redraw();
     }
+    void transfer(int lane=-1){
+        auto c=read();if(c.drums)c=owner->kit.snapshot()->forMidi(c);
+        auto notes=collect(c,*owner->score.snapshot(),beat(c,owner->edits(c.idea)),lane);
+        if(notes.empty()){notify(L"Aucune note à envoyer. Active une piste ou ajoute des frappes.");return;}
+        auto data=FindResourceW(ghInst,MAKEINTRESOURCEW(104),RT_RCDATA);
+        auto raw=data?static_cast<const char*>(LockResource(LoadResource(ghInst,data))):nullptr;
+        PWSTR path=nullptr;
+        if(!raw||FAILED(SHGetKnownFolderPath(FOLDERID_Documents,0,nullptr,&path))){
+            notify(L"Dossier Documents introuvable. Utilise le bouton MIDI.");return;
+        }
+        auto dir=fs::path(path)/L"Image-Line/FL Studio/Settings/Piano roll scripts";
+        CoTaskMemFree(path);
+        if(!sendScore(dir,std::string(raw,SizeofResource(ghInst,data)),notes)){
+            notify(L"Dossier FL absent ou script modifié. Glisse le MIDI sur le Piano Roll.");return;
+        }
+        notify((to_wstring(notes.size())+L" notes prêtes   /   Piano Roll cible  ›  Tools  ›  Script  ›  Nacre Recevoir").c_str());
+        until=GetTickCount64()+11500;
+    }
     void importChordFile(const wstring& file){
         Bytes bytes;Plan plan=*owner->score.snapshot();
         if(!readBytes(file,bytes,4*1024*1024)||!readHarmony(bytes,plan.chords)){
@@ -316,7 +335,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
     wstring hint(Config c)const {
         if(!info.empty())return info;
         if(hover>=Cell)return L"Clique ou glisse pour écrire et effacer des frappes. La grille se répète à chaque mesure.";
-        if(hover>=Lane)return L"Clic gauche pour écouter cette piste. Clic droit pour enregistrer son MIDI sur C5.";
+        if(hover>=Lane)return L"Clic droit pour le MIDI C5. Maj + clic droit pour envoyer cette piste à Nacre Recevoir.";
         if(hover>=Tune)return L"Glisse verticalement pour accorder le sample de −12 à +12 demi-tons. Clic droit pour revenir à 0.";
         if(hover>=Gain)return L"Niveau du sample    "+to_wstring(owner->kit.snapshot()->gain[hover-Gain])+L" %     ·     Clic droit pour rétablir 100 %.";
         if(hover>=Solo)return L"Solo. Clique de nouveau pour retrouver les autres pistes.";
@@ -404,6 +423,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             if(id>=Solo){owner->newKit(k);info.clear();redraw();return;}
         }
         switch(id) {
+            case SendFL:case SendDrum:transfer();return;
             case PartMenu:{
                 auto plan=*owner->score.snapshot();plan.part=selected;resetPlan(plan);break;
             }
@@ -491,7 +511,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
         if(drums)c=sounds->forMidi(c);
         bool audible=false;
         for(int j=0;j<5;++j)if(!(c.mutes>>j&1) && grid[j])audible=true;
-        if(drums && (lane<0?!audible:!grid[lane])){notify(L"Active au moins une frappe avant d’exporter les drums.");return;}
+        if(drums && !c.fills && (lane<0?!audible:!grid[lane])){notify(L"Active au moins une frappe avant d’exporter les drums.");return;}
         auto meter=Meter::decode(owner->meter);
         auto data=wave?bounce(c,grid,*sounds,meter,owner->tempo.load()/10.):drums?drumMidi(c,grid,meter,lane):midi(phrase,meter);
         if(data.empty()){notify(L"Raccourcis la boucle pour exporter un WAV de trois minutes maximum.");return;}
@@ -624,7 +644,9 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
                     remember();auto plan=*owner->score.snapshot();plan.chords={};resetPlan(plan);
                 }
                 if(!popup && id==Range){first=0;last=63;}
-                if(!popup && id>=Lane && id<Cell)exportFile(false,true,id-Lane);
+                if(!popup && id>=Lane && id<Cell){
+                    if(wp&MK_SHIFT)transfer(id-Lane);else exportFile(false,true,id-Lane);
+                }
                 if(!popup && ((id>=SampleBox && id<PadPlay)||(id>=Gain && id<Lane))){
                     remember();auto k=std::make_shared<Kit>(*owner->kit.snapshot());int j=id%10;
                     if(id>=Tune)k->tune[j]=0;else if(id>=Gain)k->gain[j]=100;else k->clips[j]=stockKit()[j];
