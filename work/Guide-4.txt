@@ -1,4 +1,4 @@
-NACRE 4   /   Windows x64 et FL Studio
+NACRE 4.0.1   /   Windows x64 et FL Studio
 
 Prise en main
 Lance le MSI pour installer le VST3. Sur un autre PC, copie les trois fichiers du dossier Scripts dans Documents/Image-Line/FL Studio/Settings/Piano roll scripts. Dans FL, lance Find installed plugins et ouvre Nacre dans le Channel Rack.
@@ -10,10 +10,10 @@ Accords et 808
 Dépose un fichier MIDI d’accords sur la grille pour guider la mélodie. La progression se répète sur la durée choisie. La contre-mélodie répond dans les espaces du thème. La partie 808 propose des slides et une basse interne. Le MIDI exporté emploie des notes superposées pour le legato. Règle le portamento de ton synthé pour doser la glisse. Le script de transfert utilise les notes slide natives de FL pour les instruments compatibles.
 
 Piano Roll de ton instrument
-Clique sur Envoyer à FL, puis ouvre le Piano Roll de ton synthé et lance Tools > Script > Nacre Recevoir. La dernière proposition envoyée est insérée au début du pattern ou de la sélection temporelle. Ctrl+Alt+Y relance le dernier script utilisé. Sauvegarde le projet après insertion. Tu peux alors supprimer le canal Nacre. Le bouton MIDI se glisse également vers un instrument. Avec un dossier de données FL personnalisé, utilise le glisser-déposer MIDI. Le transfert via script cible le dossier Documents standard.
+Clique sur Envoyer à FL, puis ouvre le Piano Roll de ton synthé et lance Tools > Script > Nacre Recevoir. La dernière proposition envoyée est insérée au début du pattern ou de la sélection temporelle. Ctrl+Alt+Y relance le dernier script utilisé. Sauvegarde le projet après insertion. Tu peux alors supprimer le canal Nacre. Tu peux aussi déposer « Glisser le MIDI » sur le Piano Roll de ton instrument. Avec un dossier de données FL personnalisé, utilise le glisser-déposer MIDI. Le transfert via script cible le dossier Documents standard.
 
 Drums
-Dépose tes samples sur les cinq pistes ou utilise Matcher dossier. Les noms de WAV et de sous-dossiers servent à identifier les sons. Choisis un style, dose Humanize, puis ajoute un fill de snare ou un roll de hats. Le fill intervient à la fin de chaque quatrième mesure et de la dernière mesure. Maj + clic droit sur le nom d’une piste prépare son rythme sur C5 pour Nacre Recevoir. Stems × 5 crée un dossier avec cinq WAV stéréo et cinq MIDI séparés. Utilise les WAV pour conserver exactement les sons du kit après suppression du plugin.
+Dépose tes samples sur les cinq pistes ou utilise Charger mes samples. Les noms de WAV et de sous-dossiers servent à identifier les sons. Si une piste manque, clique sur son nom dans le bilan sous la grille pour lui attribuer un WAV. Choisis un style, dose Humanize, puis ajoute un fill de snare ou un roll de hats. Le fill intervient à la fin de chaque quatrième mesure et de la dernière mesure. Maj + clic droit sur le nom d’une piste prépare son rythme sur C5 pour Nacre Recevoir. Stems × 5 crée un dossier avec cinq WAV stéréo et cinq MIDI séparés. Utilise les WAV pour conserver exactement les sons du kit après suppression du plugin.
 
 Favoris
 L’étoile mémorise quatre idées par mode dans le projet. Un favori drums garde le rythme et utilise le kit actif. Sauver kit conserve les samples. Historique rappelle les étapes récentes pendant la session d’édition.

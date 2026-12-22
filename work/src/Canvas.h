@@ -30,7 +30,7 @@ enum Id {Nothing, Sound, Play, Key, Lower, Higher, ScaleChoice, MoodChoice, Shor
     Bars, Longer, Density, Swing, IdA, IdB, IdC, IdD, Prev, Generate, Drag,
     MelOn, BeatOn, Style, Level, DragBeat, Reset, Loop, SaveKit, LoadKit, WaveOut, Undo,
     Match, Stems, Fills, DrumFeel, PartMenu, LockMenu, HarmonyFile, Human, Range, ClearRange,
-    Favorites, Star, Past, Glide, SendFL, SendDrum,
+    Favorites, Star, Past, Glide, SendFL, SendDrum, MatchNext,
     SampleBox=50,PadPlay=60,Mute=70,Solo=80,Gain=90,Tune=100,Lane=110,Cell=200};
 struct Area {int id; Box b; int mode=0;};
 constexpr Area areas[]={
@@ -42,15 +42,15 @@ constexpr Area areas[]={
     {Density,{419,157,112,38},1},{Swing,{631,157,108,38},1},
     {IdA,{22,433,61,72}},{IdB,{91,433,61,72}},{IdC,{160,433,61,72}},{IdD,{229,433,61,72}},
     {Prev,{22,524,48,54}},{Generate,{78,524,212,54}},
-    {PartMenu,{338,558,134,40},1},{LockMenu,{480,558,125,40},1},{HarmonyFile,{613,558,124,40},1},
-    {Human,{892,157,124,38},1},{Range,{391,204,617,318},1},{ClearRange,{338,204,52,29},1},
+    {PartMenu,{855,156,161,39},1},{LockMenu,{480,558,125,40},1},{HarmonyFile,{613,558,124,40},1},
+    {Human,{338,558,118,40},1},{Range,{391,204,617,318},1},{ClearRange,{338,204,52,29},1},
     {Past,{22,595,113,41}},{Star,{143,595,42,41}},{Favorites,{193,595,97,41}},
     {SendFL,{745,558,143,40},1},{SendDrum,{890,572,126,32},2},
     {Drag,{896,558,120,40},1},{DragBeat,{890,532,126,32},2},{WaveOut,{764,532,118,32},2},
     {Style,{338,104,196,40},2},{Level,{733,105,154,38},2},
     {Swing,{562,105,143,38},2},{Reset,{626,532,130,32},2},
     {LoadKit,{338,532,113,32},2},{SaveKit,{459,532,111,32},2},{Undo,{578,532,40,32},2},
-    {Match,{338,572,162,32},2},{DrumFeel,{508,572,110,32},2},{Fills,{626,572,130,32},2},{Stems,{764,572,118,32},2}
+    {Match,{338,153,131,28},2},{MatchNext,{338,572,163,32},2},{DrumFeel,{508,572,110,32},2},{Fills,{626,572,130,32},2},{Stems,{764,572,118,32},2}
 };
 inline Box box(int id,bool drums=false){
     if(id>=Cell)return {587+((id-Cell)%16)*27,195+((id-Cell)/16)*68,23,48};
@@ -79,7 +79,8 @@ constexpr int quickBars[]={1,2,4,8,12,16,24,32,48,64};
 inline int rows(int id){return id==PartMenu?5:id==LockMenu?3:id==Favorites?4:id==Past?8:id==Key?13:id==ScaleChoice?16:id==MoodChoice||id==Style?6:id==Bars?10:id==LoadKit||id==Fills?4:id==DrumFeel?6:0;}
 inline Box menu(int id) {
     auto b=box(id,id==Style);
-    if(id==PartMenu||id==LockMenu||id==Favorites||id==Past)
+    if(id==PartMenu)return {b.x,b.end()+4,b.w,10+25*rows(id)};
+    if(id==LockMenu||id==Favorites||id==Past)
         return {id==Favorites||id==Past?22:b.x,b.y-14-25*rows(id),id==Favorites||id==Past?268:170,10+25*rows(id)};
     if(id==LoadKit)return {338,418,225,110};
     if(id==Fills||id==DrumFeel)return {b.x,b.y-14-25*rows(id),159,10+25*rows(id)};
@@ -106,6 +107,8 @@ struct Display {
     int first=0,last=63,lock=0;
     bool pinned=false;
     std::array<wstring,8> labels;
+    wstring sampleStatus;
+    int missingLane=-1;
 };
 struct Canvas {
     Gdiplus::Graphics& g;
@@ -369,7 +372,7 @@ struct Canvas {
             auto a=box(id);button(id,0x18291e,hot(id)?mint:0x427553);
             int y=a.y+a.h/2;
             for(int x:{a.x+14,a.x+19})for(int v:{y-5,y,y+5})dot(x,v,1,mint);
-            text(t,{a.x+22,a.y-1,a.w-46,a.h},14,mint,1,true);
+            text(t,{a.x+22,a.y-1,a.w-46,a.h},id==Drag||id==DragBeat?11:14,mint,1,true);
             int x=a.right()-24;
             line(x,y+4,x+9,y-5,mint,1.5f);line(x+1,y-5,x+9,y-5,mint,1.5f);line(x+9,y-5,x+9,y+3,mint,1.5f);
         };
@@ -381,10 +384,10 @@ struct Canvas {
             for(int i=0;i<5;++i)rect(419+i*23,172,18,8,i<c.density?light:hot(Density)?0x606661:stroke);
             mono(L"SWING",{569,156,60,40},13,sub);
             mono(to_wstring(c.swing),{745,156,35,40},13,light,1);
-            mono(L"HUMANIZE",{798,156,91,40},13,sub);
+            mono(L"PARTIE",{794,156,60,40},13,sub);
             slider(Human,c.human,5);
             roll(ph,c,head,display);
-            mono(L"PARTIE",{338,529,120,25},12,sub);
+            mono(L"HUMANIZE  "+to_wstring(c.human)+L"/5",{338,529,135,25},12,sub);
             mono(plan.part==Sub?L"GLISSEMENT":plan.part==Chords?L"VARIATION":L"VERROU",{480,529,122,25},12,sub);
             mono(L"SUIVI ACCORDS",{613,529,123,25},12,sub);
             mono(L"PIANO ROLL",{745,529,142,25},12,sub);
@@ -399,12 +402,12 @@ struct Canvas {
                 text(label,{b.x+11,b.y-1,b.w-16,b.h},14,on?mint:light,0,true);
                 if(!source&&(part||plan.part!=Chords&&plan.part!=Sub))arrow(b.right()-15,b.y+20,sub,popup!=id);
             }
-            exportButton(Drag,L"MIDI");
+            exportButton(Drag,L"Glisser le MIDI");
         }else{
             slider(Level,c.level,10);
             mono(to_wstring(c.swing),{656,79,49,23},12,light,2);
             mono(to_wstring(c.level*10)+L" %",{831,79,56,23},12,light,2);
-            mono(L"SAMPLES",{338,154,88,27},13,sub,0,true);
+            button(Match);text(L"Charger mes samples…",box(Match),12,mint,1,true);
             mono(L"TUNE",{469,154,46,27},11,sub,1);
             mono(L"VOL",{512,154,56,27},11,sub,1);
             int current=-1;
@@ -459,9 +462,11 @@ struct Canvas {
             line(338,524,1016,524,stroke);
             for(int id:{LoadKit,SaveKit,Undo,Reset})button(id);
             folder(350,543,light);
-            for(int id:{Match,Fills,Stems,DrumFeel})button(id);
-            folder(350,583,mint);
-            text(L"Matcher dossier",{374,571,123,32},13,mint,0,true);
+            for(int id:{Fills,Stems,DrumFeel})button(id);
+            if(!display.sampleStatus.empty()){
+                if(display.missingLane>=0)button(MatchNext);
+                text(display.sampleStatus,box(MatchNext),12,display.missingLane>=0?mint:sub,1,true);
+            }
             text(choice(DrumFeel,c.human),box(DrumFeel),13,light,1);
             text(c.fills?choice(Fills,c.fills):L"Fills   /   Off",box(Fills),13,c.fills?mint:light,1);
             text(L"Stems  ×  5",box(Stems),13,mint,1,true);
@@ -471,7 +476,7 @@ struct Canvas {
             line(589,548,595,542,back,1.6f);line(589,548,595,554,back,1.6f);
             line(589,548,605,548,back,1.6f);line(605,548,605,554,back,1.6f);
             text(L"Réinitialiser",box(Reset),13,light,1);
-            exportButton(WaveOut,L"WAV");exportButton(DragBeat,L"MIDI");
+            exportButton(WaveOut,L"WAV");exportButton(DragBeat,L"Glisser le MIDI");
         }
         int send=c.drums?SendDrum:SendFL;
         round(box(send),4,hot(send)?0xbaffcb:mint);
