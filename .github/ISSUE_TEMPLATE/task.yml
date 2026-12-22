@@ -1,0 +1,16 @@
+name: Tâche
+description: Proposer un résultat vérifiable pour Nacre
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Résultat attendu pour le musicien ou le contributeur
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critères de validation
+      placeholder: Décrire le geste, le résultat et la preuve attendue.
+    validations:
+      required: true
