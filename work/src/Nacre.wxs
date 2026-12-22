@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="AE243FC4-8BA6-46A3-91FA-5E1DDC221734" Name="Nacre 4" Language="1036" Codepage="1252" Version="4.0.0" Manufacturer="Nacre Audio" UpgradeCode="7C6840B2-4F39-4E9B-9B9B-99AA64FC84A3">
+  <Product Id="3BE105DF-C7A2-4475-A729-F39BD52A24C0" Name="Nacre 4" Language="1036" Codepage="1252" Version="4.0.1" Manufacturer="Nacre Audio" UpgradeCode="7C6840B2-4F39-4E9B-9B9B-99AA64FC84A3">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" SummaryCodepage="1252" />
     <MajorUpgrade DowngradeErrorMessage="Une version plus récente de Nacre est déjà installée." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />

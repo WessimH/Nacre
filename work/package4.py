@@ -12,7 +12,7 @@ body=""
 for s in sections[1:]:
     title,content=s.split("\n",1)
     body+="<section><h2>"+escape(title)+"</h2><p>"+escape(content)+"</p>"
-    img={"Mélo":"zone.png","Drums":"kit.png"}.get(title)
+    img={"Mélo":"zone.png","Drums":"partial-kit.png"}.get(title)
     if img:body+='<img alt="Interface '+title+'" src="data:image/png;base64,'+b64encode((root/img).read_bytes()).decode()+'">'
     body+="</section>"
 (out/"Guide-Nacre.html").write_text('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nacre 4 · Guide</title><style>body{background:#0e1110;color:#e4ece6;font:17px/1.65 Segoe UI,sans-serif;max-width:960px;margin:6vh auto;padding:0 24px}h1{font-size:52px;color:#75ff9b}h2{font-size:26px;margin:0}section{padding:24px 0;border-top:1px solid #38403a}img{width:100%;margin-top:8px}</style><main><h1>Nacre 4</h1>'+body+'</main></html>',encoding='utf-8')
