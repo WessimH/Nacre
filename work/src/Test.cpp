@@ -9,6 +9,7 @@
 #include "Canvas.h"
 #include "ChordFile.h"
 #include "CompositionTest.h"
+#include "Transfer.h"
 #include <iostream>
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -93,6 +94,23 @@ int main(int argc,char** argv){
             CHECK(readBytes(path.wstring()+L".mid",raw,MaxFile)&&raw==drumMidi(c,beat(c),{},j));
         }
         std::cout<<"Folder matcher, snare fill, hat roll, stems and C5 tracks PASS."<<std::endl;
+    }
+    {
+        fs::path dir=L"transfer-check";fs::create_directories(dir);
+        Bytes model;CHECK(readBytes(L"src/Nacre Recevoir.pyscript",model,10000));
+        auto file=dir/L"Nacre Recevoir.pyscript";
+        CHECK(saveBytes(file,Bytes(40,'A')));
+        CHECK(!sendScore(dir,std::string(model.begin(),model.end()),{{0,20,60,98}}));
+        CHECK(saveBytes(file,model));
+        Config c;c.human=3;c.root=62;
+        for(int i=0;i<7;i++){
+            Plan p;p.part=i%5;
+            if(i>=5){c=c.asMode(true);c.fills=3;}
+            auto notes=collect(c,p,beat(c),i==6?3:-1);
+            CHECK(sendScore(dir,std::string(model.begin(),model.end()),notes));
+            fs::copy_file(file,dir/(std::to_string(i)+".pyscript"),fs::copy_options::overwrite_existing);
+        }
+        std::cout<<"Transfer payloads, update and protection of an unrelated script PASS."<<std::endl;
     }
     auto lib=LoadLibraryA(argv[1]);CHECK(lib);
     auto init=reinterpret_cast<bool(*)()>(GetProcAddress(lib,"InitDll"));

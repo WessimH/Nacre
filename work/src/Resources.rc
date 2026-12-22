@@ -1,6 +1,7 @@
 101 RCDATA "portrait.png"
 102 RCDATA "Cendre.nkit"
 103 RCDATA "Quartz.nkit"
+104 RCDATA "Nacre Recevoir.pyscript"
 
 1 VERSIONINFO
  FILEVERSION 3,0,0,0

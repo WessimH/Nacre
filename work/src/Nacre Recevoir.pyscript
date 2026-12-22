@@ -1,0 +1,43 @@
+# NACRE_SCORE_4
+# Fixed receiver. Nacre inserts numeric note tuples between the square brackets.
+import flpianoroll as flp
+
+events = [
+]
+
+def receive():
+    if not events:
+        flp.Utils.ShowMessage("Dans Nacre, clique sur Envoyer à FL avant d’ouvrir ce script.")
+        return
+    s = flp.score
+    factor = s.PPQ * 4 * s.tsnum / (384 * max(1, s.tsden))
+    origin = 0
+    if hasattr(s, 'getTimelineSelection'):
+        start, end = s.getTimelineSelection()
+        if end > start >= 0:
+            origin = start
+    # Prevent an accidental second paste, without erasing the user's notes.
+    taken = set()
+    for i in range(s.noteCount):
+        n = s.getNote(i)
+        taken.add((n.time, n.number))
+    ready = []
+    for t, length, pitch, velocity, glide in events:
+        position = origin + round(t * factor)
+        if (position, pitch) in taken:
+            flp.Utils.ShowMessage("Des notes occupent déjà cet emplacement. Choisis une zone libre ou un nouveau pattern.")
+            return
+        n = flp.Note()
+        n.number, n.time = pitch, position
+        n.length = max(1, round((t+length)*factor)-round(t*factor))
+        n.velocity = velocity/127.0
+        n.selected = True
+        n.slide = bool(glide)
+        if glide and ready:
+            ready[-1].length = position + n.length - ready[-1].time
+            n.length = max(1, round(glide*factor))
+        ready.append(n)
+    for n in ready:
+        s.addNote(n)
+
+receive()
