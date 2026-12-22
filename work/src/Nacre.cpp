@@ -407,5 +407,5 @@ using namespace Steinberg::Vst;
 BEGIN_FACTORY_DEF ("Nacre Audio", "", "")
     DEF_CLASS2 (INLINE_UID (0x457EF645,0x33EE40ED,0xBC2E8745,0xFA7A6F10),
         PClassInfo::kManyInstances,kVstAudioEffectClass,"Nacre",0,
-        "Instrument|Synth","3.0.0",kVstVersionString,nacre::Instrument::make)
+        "Instrument|Synth","4.0.0",kVstVersionString,nacre::Instrument::make)
 END_FACTORY

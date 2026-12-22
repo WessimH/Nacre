@@ -1,4 +1,4 @@
-# Nacre 3.0
+# Nacre 4.0
 
 Instrument VST3 Windows x64 et script pour le Piano Roll de FL Studio.
 Le code C++17 utilise le SDK VST3 de Steinberg, Win32 et GDI+.
@@ -61,7 +61,7 @@ Après les tests, depuis le répertoire parent contenant panel.bmp, mettre les b
 
 ```powershell
 .\wix\candle.exe -nologo -arch x64 -out Nacre.wixobj src\Nacre.wxs
-.\wix\light.exe -nologo -ext WixUIExtension -cultures:fr-fr -out Nacre-3-x64.msi Nacre.wixobj
+.\wix\light.exe -nologo -ext WixUIExtension -cultures:fr-fr -out Nacre-4-x64.msi Nacre.wixobj
 ```
 
 Le MSI contient le plugin, les trois kits intégrés et la licence du SDK. Il n’installe pas les scripts FL. La version construite ici est non signée. Pour une nouvelle version majeure, conserver l’UpgradeCode et changer le ProductCode et les versions dans Nacre.wxs, Resources.rc, Nacre.cpp, Canvas.h et CMakeLists.txt.
