@@ -71,6 +71,12 @@ static void engineTest() {
 int main(int argc,char** argv){
     CHECK(argc==2);
     engineTest();
+    for(bool drums:{false,true})for(auto area:areas){
+        if(area.mode && area.mode!=(drums?2:1))continue;
+        auto b=area.b;
+        CHECK(b.x>=0 && b.y>=0 && b.right()<=width && b.end()<=height);
+        CHECK(which(b.x+b.w/2,b.y+b.h/2,drums)==area.id);
+    }
     compositionTest();
     {
         Kit kit;CHECK(matchFolder(L"Cendre",kit,991)==5);
@@ -159,14 +165,15 @@ int main(int argc,char** argv){
         };
         MemoryStream original;
         CHECK(unit->getState(&original)==kResultOk);
-        press(ScaleChoice);screenshot(child,L"gammes.png");click(622,190);
+        press(ScaleChoice);screenshot(child,L"gammes.png");
+        {auto b=menu(ScaleChoice);click(b.x+18,b.y+42);}
         CHECK(state().scale==1);
         pick(MoodChoice,2);CHECK(state().mood==2);
         pick(Key,3);CHECK(state().follow==0 && state().root==62);
         press(Higher);CHECK(state().root==74);
         press(Longer);CHECK(state().bars==5);
-        click(520,174);CHECK(state().density==5);
-        click(727,174);CHECK(state().swing==9);
+        {auto b=box(Density);click(b.right()-4,b.y+b.h/2);}CHECK(state().density==5);
+        {auto b=box(Swing);click(b.x+3+(b.w-6)*9/10,b.y+b.h/2);}CHECK(state().swing==9);
         press(Generate);CHECK(state().bank==2);
         press(IdD);CHECK(state().idea==3);
         press(Prev);CHECK(state().bank==1);
@@ -344,6 +351,22 @@ int main(int argc,char** argv){
             SendMessageW(child,WM_DROPFILES,WPARAM(mem),0);
         };
         pick(Style,0);pick(Bars,2);
+        // Drop a folder missing the open hat. Keep its original slot.
+        {
+            fs::path dir=L"test-partial-kit";fs::create_directories(dir);
+            for(int j=0;j<4;j++){
+                std::wstring name=std::wstring(tracks[j])+L" Cendre.wav";
+                fs::copy_file(fs::path(L"Cendre")/name,dir/name,fs::copy_options::overwrite_existing);
+            }
+            drop({dir.wstring()},0);
+            MemoryStream mem;CHECK(unit->getState(&mem)==kResultOk);
+            auto first=reinterpret_cast<unsigned char*>(mem.getData())+68;
+            auto kit=restoreKit(Bytes(first,first+u32(first-4)));CHECK(kit);
+            for(int j=0;j<4;j++)CHECK(kit->clips[j]->name==std::wstring(tracks[j])+L" Cendre.wav");
+            CHECK(kit->clips[4]==stockKit()[4]);
+            screenshot(child,L"partial-kit.png");
+            press(Undo);
+        }
         for(std::wstring kitName:{L"Cendre",L"Quartz"}){
             std::vector<std::wstring> files;
             for(int j:{3,2,4,0,1})files.push_back(kitName+L"/"+tracks[j]+L" "+kitName+L".wav");

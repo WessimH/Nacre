@@ -35,7 +35,16 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
         }
         stream->Release();
     }
-    wstring info;
+    wstring info,transferStatus;
+    bool transferDrums=false;
+    int missingMask=0;
+    bool folderScanned=false;
+    std::array<uint64_t,5> unmatchedId{};
+    int pendingLanes(const Kit& kit)const{
+        int mask=missingMask;
+        for(int j=0;j<5;j++)if(kit.clips[j]->id!=unmatchedId[j])mask&=~(1<<j);
+        return mask;
+    }
     ULONGLONG until=0;
     static LRESULT CALLBACK window(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         auto self=reinterpret_cast<Editor*>(GetWindowLongPtrW(h,GWLP_USERDATA));
@@ -118,6 +127,11 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
     }
     Display display(Config c,const Plan& plan){
         Display d{&plan,first,last,lockMode};
+        if(c.drums && folderScanned){
+            int mask=pendingLanes(*owner->kit.snapshot()),loaded=5;
+            for(int j=0;j<5;j++)if(mask>>j&1){--loaded;if(d.missingLane<0)d.missingLane=j;}
+            d.sampleStatus=to_wstring(loaded)+L"/5   "+(d.missingLane>=0?wstring(tracks[d.missingLane])+L" à choisir ›":wstring(L"samples chargés"));
+        }
         std::lock_guard<std::mutex> guard(owner->shelf);
         for(int i=0;i<4;i++){
             auto& f=owner->library.slots[i+4*c.drums];
@@ -177,8 +191,9 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
         if(!sendScore(dir,std::string(raw,SizeofResource(ghInst,data)),notes)){
             notify(L"Dossier FL absent ou script modifié. Glisse le MIDI sur le Piano Roll.");return;
         }
-        notify((to_wstring(notes.size())+L" notes prêtes   /   Piano Roll cible  ›  Tools  ›  Script  ›  Nacre Recevoir").c_str());
-        until=GetTickCount64()+11500;
+        transferDrums=c.drums;
+        transferStatus=to_wstring(notes.size())+L" notes prêtes   ·   Piano Roll cible  ›  Tools  ›  Script  ›  Nacre Recevoir";
+        info.clear();until=0;redraw();
     }
     void importChordFile(const wstring& file){
         Bytes bytes;Plan plan=*owner->score.snapshot();
@@ -200,7 +215,12 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
     void folderAction(int id,const std::filesystem::path& dir){
         auto c=read();auto k=std::make_shared<Kit>(*owner->kit.snapshot());
         if(id==Match){
+            auto previous=k->clips;
             int n=matchFolder(dir,*k,uint32_t(GetTickCount64()));
+            missingMask=0;folderScanned=true;
+            for(int j=0;j<5;j++)if(k->clips[j]==previous[j]){
+                missingMask|=1<<j;unmatchedId[j]=k->clips[j]->id;
+            }
             if(!n){notify(L"Aucun one-shot WAV reconnu. Les noms Kick, Snare, Clap, Hi-hat et Open hat sont acceptés.");return;}
             remember();owner->newKit(k);
             notify((to_wstring(n)+L" / 5 samples chargés. Les autres pistes sont conservées.").c_str());
@@ -264,7 +284,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             if(!GetOpenFileNameW(&dialog))return;
             Bytes data;auto kit=readBytes(name,data,MaxKit)?restoreKit(data):KitPtr{};
             if(!kit){notify(L"Kit incomplet ou incompatible. Les sons actuels sont conservés.");return;}
-            remember();owner->newKit(kit);notify(L"Kit chargé. Le rythme est conservé.");
+            remember();folderScanned=false;owner->newKit(kit);notify(L"Kit chargé. Le rythme est conservé.");
         }else{
             dialog.Flags|=OFN_OVERWRITEPROMPT;wcscpy_s(name,L"Nacre Kit.nkit");
             if(GetSaveFileNameW(&dialog))notify(writeFile(name,saveKit(*owner->kit.snapshot()))?
@@ -334,6 +354,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
     DropTarget* receiver=nullptr;
     wstring hint(Config c)const {
         if(!info.empty())return info;
+        if(!transferStatus.empty() && transferDrums==bool(c.drums) && (!hover || hover==SendFL || hover==SendDrum))return transferStatus;
         if(hover>=Cell)return L"Clique ou glisse pour écrire et effacer des frappes. La grille se répète à chaque mesure.";
         if(hover>=Lane)return L"Clic droit pour le MIDI C5. Maj + clic droit pour envoyer cette piste à Nacre Recevoir.";
         if(hover>=Tune)return L"Glisse verticalement pour accorder le sample de −12 à +12 demi-tons. Clic droit pour revenir à 0.";
@@ -364,6 +385,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             case Sound:return L"En mode MIDI seul, envoie les notes à un autre instrument avec les ports MIDI de FL.";
             case Drag:return L"Glisse la mélodie sur un instrument ou clique pour enregistrer son MIDI.";
             case DragBeat:return L"Glisse les drums vers un kit ou clique pour enregistrer les pistes actives en MIDI.";
+            case MatchNext:return L"Choisir un fichier WAV pour la prochaine piste à compléter.";
             case Match:return L"Crée un kit à partir des noms de WAV et sous-dossiers. Clique de nouveau pour une autre sélection.";
             case Stems:return L"Exporte les 5 pistes en WAV et MIDI C5, y compris les pistes coupées, dans un nouveau dossier.";
             case Fills:return L"Ajoute un fill ou un roulement sur chaque quatrième mesure et la dernière.";
@@ -431,7 +453,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
             case Star:favorite(-1);return;
             case Favorites:favorite(selected);return;
             case HarmonyFile:chordDialog();return;
-            case Human:c.human=std::clamp(int(std::lround((x-895)*5./118)),0,5);break;
+            case Human:c.human=std::clamp(int(std::lround((x-box(Human).x-3)*5./(box(Human).w-6))),0,5);break;
             case LockMenu:lockMode=selected;break;
             case ClearRange:first=0;last=63;break;
             case Key:
@@ -447,6 +469,11 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
                 if(int r=c.root+(id==Higher?12:-12);r>=0 && r<=127){ c.root=r;c.follow=0; }
                 break;
             case Shorter: case Longer:c.bars=std::clamp(c.bars+(id==Longer?1:-1),1,64);break;
+            case MatchNext:{
+                int mask=pendingLanes(*owner->kit.snapshot());
+                if(folderScanned)for(int j=0;j<5;j++)if(mask>>j&1){pickFile(SampleBox+j);break;}
+                return;
+            }
             case Match:case Stems:chooseFolder(id);return;
             case Fills:c.fills=selected;break;
             case DrumFeel:c.human=selected;break;
@@ -462,7 +489,7 @@ class Editor final: public EditorView, public IPlugViewContentScaleSupport {
                     auto start=data?static_cast<const uint8_t*>(LockResource(LoadResource(ghInst,data))):nullptr;
                     if(start)k=restoreKit(Bytes(start,start+SizeofResource(ghInst,data)));
                 }
-                if(k){remember();owner->newKit(k);notify(L"Kit chargé. Clique sur un nom de sample pour le remplacer.");}
+                if(k){remember();folderScanned=false;owner->newKit(k);notify(L"Kit chargé. Clique sur un nom de sample pour le remplacer.");}
                 else notify(L"Impossible de charger ce kit.");
                 return;
             }
