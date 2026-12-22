@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="91BFF0D0-0837-4257-A31A-AB4C8A614DFB" Name="Nacre 3" Language="1036" Codepage="1252" Version="3.0.0" Manufacturer="Nacre Audio" UpgradeCode="7C6840B2-4F39-4E9B-9B9B-99AA64FC84A3">
+  <Product Id="AE243FC4-8BA6-46A3-91FA-5E1DDC221734" Name="Nacre 4" Language="1036" Codepage="1252" Version="4.0.0" Manufacturer="Nacre Audio" UpgradeCode="7C6840B2-4F39-4E9B-9B9B-99AA64FC84A3">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" SummaryCodepage="1252" />
     <MajorUpgrade DowngradeErrorMessage="Une version plus récente de Nacre est déjà installée." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
@@ -47,9 +47,9 @@
       <TextStyle Id="NacreText" FaceName="Segoe UI" Size="9"/>
       <TextStyle Id="NacreTitle" FaceName="Segoe UI" Size="17" Bold="yes"/>
       <Property Id="DefaultUIFont" Value="NacreText" />
-      <Dialog Id="NacreWelcome" Width="389" Height="212" Title="Nacre 3   /   Installation">
+      <Dialog Id="NacreWelcome" Width="389" Height="212" Title="Nacre 4   /   Installation">
         <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="165" Height="212" Text="Portrait" TabSkip="yes" />
-        <Control Id="Title" Type="Text" X="183" Y="20" Width="191" Height="29" Transparent="yes" Text="{\NacreTitle}Nacre 3" />
+        <Control Id="Title" Type="Text" X="183" Y="20" Width="191" Height="29" Transparent="yes" Text="{\NacreTitle}Nacre 4" />
         <Control Id="Body" Type="Text" X="184" Y="58" Width="188" Height="52" Text="Installation du plugin VST3 64 bits et des trois kits intégrés dans le dossier commun des plugins Windows." />
         <Control Id="Info" Type="Text" X="184" Y="116" Width="188" Height="44" Text="Fermez FL Studio avant de continuer. Les scripts Piano Roll facultatifs sont fournis séparément dans le pack." />
         <Control Id="Install" Type="PushButton" X="184" Y="170" Width="97" Height="24" Default="yes" Text="Installer" ElevationShield="yes">
@@ -59,7 +59,7 @@
           <Publish Event="EndDialog" Value="Exit">1</Publish>
         </Control>
       </Dialog>
-      <Dialog Id="NacreFinish" Width="389" Height="212" Title="Nacre 3   /   Installation">
+      <Dialog Id="NacreFinish" Width="389" Height="212" Title="Nacre 4   /   Installation">
         <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="165" Height="212" Text="Portrait" TabSkip="yes" />
         <Control Id="Title" Type="Text" X="183" Y="23" Width="195" Height="34" Text="{\NacreTitle}Nacre est prêt" />
         <Control Id="Body" Type="Text" X="184" Y="73" Width="186" Height="44" Text="Ouvrez FL Studio et lancez la recherche de plugins dans Options &gt; Manage plugins &gt; Find installed plugins." />

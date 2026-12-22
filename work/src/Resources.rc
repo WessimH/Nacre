@@ -4,8 +4,8 @@
 104 RCDATA "Nacre Recevoir.pyscript"
 
 1 VERSIONINFO
- FILEVERSION 3,0,0,0
- PRODUCTVERSION 3,0,0,0
+ FILEVERSION 4,0,0,0
+ PRODUCTVERSION 4,0,0,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
  FILEOS 0x40004L
@@ -17,11 +17,11 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "Nacre Audio"
    VALUE "FileDescription", "Nacre - Melody Engine / Drum Sampler"
-   VALUE "FileVersion", "3.0.0.0"
+   VALUE "FileVersion", "4.0.0.0"
    VALUE "InternalName", "Nacre"
    VALUE "OriginalFilename", "Nacre.vst3"
    VALUE "ProductName", "Nacre"
-   VALUE "ProductVersion", "3.0.0"
+   VALUE "ProductVersion", "4.0.0"
   END
  END
  BLOCK "VarFileInfo"
